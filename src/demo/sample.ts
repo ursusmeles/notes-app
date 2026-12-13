@@ -31,12 +31,12 @@ function view(type: View['type'], show: string[], properties = fields): View {
 }
 
 const trails = [
-  ['peaks', 'Red Peaks', 'field', 65, 0, 'Wait for the last band of light on the ridge. Keep the dark slope in the foreground.'],
-  ['lake', 'Lakeside shelter', 'done', 100, -3, 'The water held still just long enough for one frame. Print the version with a single ripple.'],
-  ['forest', 'Roztoka Valley', 'plan', 15, 3, 'Look for a gap in the spruces where the sun catches the mist. Take the short lens.'],
-  ['twilight', 'Black Lake', 'field', 50, 1, 'Return at blue hour. Try a slower exposure to soften the reflection of the far bank.'],
-  ['valley', 'Alpine meadows', 'done', 100, -5, 'The grasses went copper half an hour before sunset. The small print works better on cotton paper.'],
-  ['ponds', 'Five Lakes Valley', 'plan', 25, 5, 'Leave the sky out of the first frame. Make a second one from the bridge and compare the two.'],
+  ['peaks', 'Red Peaks', 'field', 65, 0, 'That red speck on the ridge in frame 22 is a walker. I nearly cleaned it up thinking it was dust.'],
+  ['lake', 'Lakeside shelter', 'done', 100, -3, 'Anka picked the one with the kitchen light on. She can tell who was on the early shift from the way the blind is rolled up.'],
+  ['forest', 'Roztoka Valley', 'plan', 15, 3, 'Go back to the bend just past the wooden bridge. Last time I was on the wrong side of the stream.'],
+  ['twilight', 'Black Lake', 'field', 50, 1, 'The far bank’s gone black on the proof. Try the lighter scan.'],
+  ['valley', 'Alpine meadows', 'done', 100, -5, 'Printed on the last sheet of cotton rag. Looks good even with the yellow bulbs in the dining room.'],
+  ['ponds', 'Five Lakes Valley', 'plan', 25, 5, 'Kuba has a phone shot from the little bridge where you can see three roofs in a row. Ask him for the pin.'],
 ] as const;
 
 async function picture(id: string) {
@@ -68,14 +68,14 @@ export async function sampleNotes() {
   const shots: View = { ...view('list', ['stage']), name: 'Still to print',
     filters: [{ id: 'todo', property: 'done', op: 'eq', value: false }] };
   add('light', 'Light in the Tatras', 'mountain', [
-    'We have a few minutes between the first light on the ridge and the sun reaching the valley floor. One camera, one lens. Leave some room for the sky.',
-    '## Before sunrise',
-    '- [x] Check the weather at the shelter\n- [ ] Pack the tripod and a spare battery\n- [ ] Meet by the lake @' + day(1) + ' 05:15',
-    '## The first six prints',
-    'Start with the [Trail atlas](notes://note/atlas). The quiet frame from [Black Lake](notes://note/twilight) might work better opposite the forest than next to another reflection.',
+    'Anka taped six sheets of A4 above the long table at the hut and sent me a photo. They look tiny up there. I’ll take an A3 print up tomorrow.',
+    '## Morning bus',
+    '- [x] Borrow a tube from the print shop\n- [ ] Pack the print and a tape measure\n- [ ] Meet Kuba @' + day(1) + ' 05:15',
+    '## Six for the wall',
+    'The shortlist’s in the [Trail atlas](notes://note/atlas). Put [Black Lake](notes://note/twilight) furthest from the window. Too much glare on that one.',
     '::notesDatabase{source="atlas" layout="' + encodeURIComponent(JSON.stringify(shots)) + '"}',
-    ':::toggle{collapsed=true}\n### If the clouds come in\n\nFollow the stream into the forest. Wet bark and lichen look best in diffuse light.\n:::',
-    '> [!CALLOUT blue]\n>\n> For the final spread, pair a wide landscape with a detail from the same spot. See the [print tests](notes://note/prints).',
+    ':::toggle{collapsed=true}\n### If it rains\n\nAsk Anka for the key to the drying room. I still want a picture of all those boots under the window.\n:::',
+    '> [!CALLOUT blue]\n>\n> Leave 12 mm around each print. The frame cut off the tops of the trees on the first two [print tests](notes://note/prints).',
   ].join('\n\n'), { cover: 'tatras' });
 
   add('atlas', 'Trail atlas', 'map', '', { data: { config: { enabled: true, properties: fields, views: [
@@ -91,12 +91,12 @@ export async function sampleNotes() {
   const gallery = ['forest', 'lake', 'peaks'].map(id =>
     '![' + trails.find(t => t[0] === id)![1] + '](' + images.get(id) + ')').join('\n\n');
   add('journal', 'Photography journal', 'book', [
-    '## Three kinds of light', 'Mist in the trees, still water, the last strip of sun on the peaks. The same roll of film, twelve hours apart.',
+    '## Roll 7', 'Frames 9, 14 and 22. I had the lake first for ages. It makes more sense in the middle.',
     ':::gallery\n' + gallery + '\n:::',
-    '### From the trail', '[By the lake](notes://note/' + dailyId(day(-1)) + ') · [A roll of film](notes://note/' + dailyId(day(-2)) + ')',
+    '### Last couple of days', '[By the lake](notes://note/' + dailyId(day(-1)) + ') · [Frame 37](notes://note/' + dailyId(day(-2)) + ')',
   ].join('\n\n'));
-  add(dailyId(day(-1)), 'By the lake', 'aperture', 'At six the lake was the colour of the sky. A duck crossed the frame and left a perfect V.\n\n- [ ] Send a print to the shelter');
-  add(dailyId(day(-2)), 'A roll of film', 'sun', 'The last frame on the roll was a mistake. I pressed the shutter while lowering the camera. All grass, in motion. Keep it.');
+  add(dailyId(day(-1)), 'By the lake', 'aperture', 'Sat on the jetty for half an hour waiting for a duck to get out of the shot. Just looked at the contact sheet. I like the one with the duck.\n\n- [ ] Make a small copy for Kuba');
+  add(dailyId(day(-2)), 'Frame 37', 'sun', 'There’s half a frame left at the end of roll 7. The lab skipped it, but I can see Kuba laughing through the magnifier.\n\n- [ ] Scan the end of the strip by hand');
 
   const gear: Property[] = [
     { id: 'weight', type: 'number', name: 'Grams' }, { id: 'done', type: 'checkbox', name: 'Packed' },
@@ -107,26 +107,38 @@ export async function sampleNotes() {
     view('table', ['done', 'weight', 'routes', 'count'], gear), view('list', ['weight'], gear),
   ] } } });
   const pack = [
-    ['body', 'Camera body', 485, true, ['lake', 'peaks', 'forest']],
-    ['prime', '35 mm lens', 275, true, ['forest', 'lake']],
-    ['tripod', 'Travel tripod', 820, false, ['twilight', 'peaks']],
-    ['filter', 'Polarising filter', 34, false, ['lake']],
+    ['body', 'Camera body', 485, true, ['lake', 'peaks', 'forest'], 'Spare batteries in the little zip pocket under the lid.'],
+    ['prime', '35 mm lens', 275, true, ['forest', 'lake'], 'The focus ring gets stiff in the cold. Ask about it when I pick up the negatives.'],
+    ['tripod', 'Travel tripod', 820, false, ['twilight', 'peaks'], 'Quick-release plate is still on Kuba’s camera.'],
+    ['filter', 'Polarising filter', 34, false, ['lake'], '52 mm. Found the case, still looking for the filter.'],
   ] as const;
-  for (const [id, title, weight, done, routes] of pack) {
-    add(id, title, 'aperture', '', { parent: 'gear', data: { values: { weight, done, routes } } });
+  for (const [id, title, weight, done, routes, text] of pack) {
+    add(id, title, 'aperture', text, { parent: 'gear', data: { values: { weight, done, routes } } });
   }
   add('studio', 'Field notes', 'pen', [
-    '## Exposure log', '| Frame | Aperture | Shutter |\n| --- | --- | --- |\n| Lake | f/8 | 1/30 s |\n| Forest | f/4 | 1/125 s |\n| Ridge | f/11 | 1/60 s |',
-    '::::columns\n:::column\n### Colour\n\nWarm highlights on the ridge. Keep the snow neutral.\n:::\n\n:::column\n### Monochrome\n\nSilver trunks in the mist. Let the shadows fall to black.\n:::\n::::',
-    '### File names', '~~~js\nconst filename = (place, frame) =>\n  place + "-" + String(frame).padStart(3, "0") + ".tif"\n~~~',
+    '## Roll 7 · ISO 400', '| Frame | Aperture | Shutter |\n| --- | --- | --- |\n| 09 · Forest | f/4 | 1/125 s |\n| 14 · Lake | f/8 | 1/30 s |\n| 22 · Ridge | f/11 | 1/60 s |',
+    '::::columns\n:::column\n### Colour\n\nThe scan of 14 is very green. The white curtains in the kitchen window should help with the colour balance.\n:::\n\n:::column\n### Black and white\n\nTried 22 in black and white. You can barely see the walker. Keep the red jacket.\n:::\n::::',
+    '### Renaming the scans', 'Pad the numbers or frame 10 ends up between 1 and 2 again.',
+    '~~~js\nconst filename = (place, frame) =>\n  place + "-" + String(frame).padStart(3, "0") + ".tif"\n~~~',
   ].join('\n\n'));
-  add('prints', 'Print tests', 'palette', 'Try the same image on matte and pearl. Compare them in daylight.\n\n- [ ] Order a sample pack\n- [x] Mark the back of each proof in pencil', { parent: 'studio' });
-  add('reading', 'Reading list', 'bookmark', '## On the train\n\n- **Ways of Seeing** — John Berger. Revisit the essay on reproduction.\n- **The Living Mountain** — Nan Shepherd. Read the chapter on water by the lake.\n- **On Photography** — Susan Sontag. Bring a pencil.\n\n## Reference\n\n[The Met collection](https://www.metmuseum.org/art/collection "notes:bookmark-label")\n\n[Library of Congress photographs](https://www.loc.gov/pictures/ "notes:bookmark-label")');
+  add('prints', 'Print tests', 'palette', [
+    'The pearl paper looked fine in the shop. Under glass I can see the whole dining room in it, including myself.',
+    'Matte for all six. Leave 12 mm for the frame.',
+    '- [x] Write the paper names on the backs in pencil\n- [ ] Get a price for six A3s on the same paper as [Alpine meadows](notes://note/valley)',
+  ].join('\n\n'), { parent: 'studio' });
+  add('reading', 'Reading list', 'bookmark', [
+    '## On the train',
+    '- **The Living Mountain**, Nan Shepherd. Pick up where I left off on the train down.\n- **Ways of Seeing**, John Berger. Give this back to Anka.\n- **On Photography**, Susan Sontag. Renew online.',
+    '## Old photographs', 'Look for dining rooms in the early mountain huts. Did they hang pictures above the tables?',
+    '[The Met collection](https://www.metmuseum.org/art/collection "notes:bookmark-label")',
+    '[Library of Congress photographs](https://www.loc.gov/pictures/ "notes:bookmark-label")',
+  ].join('\n\n'));
   add('start', 'Getting started', 'compass', [
-    'This is your own editable copy. Changes stay in this browser. You can export your notebook or start over from **Demo** at the bottom of the sidebar.',
-    '## Try it here', '- [ ] Check this box and find it in **All tasks**\n- [ ] Type `/` on an empty line to add a block\n- [ ] Type `[[` to link a note',
-    'Open the [Trail atlas](notes://note/atlas), switch to **Board** and drag a card to another column. Open **Calendar** to move a visit to a different day.',
-    '### Shortcuts', '**Ctrl+K** searches this notebook. **Ctrl+Shift+P** opens the command palette. **Ctrl+A** selects a block, then the whole note body.',
+    'Edit anything here. Your copy stays in this browser. To keep a file or start over, open **Demo · Saved locally** at the bottom of the sidebar.',
+    '## Writing', 'Type `/` for blocks or `[[` to link a note. This checklist also appears in **All tasks**.',
+    '- [ ] Pick a photo for the wall\n- [ ] Add a note about the paper',
+    '## Moving things around', 'Open the [Trail atlas](notes://note/atlas) in **Board** and drag a card to another column. Switch to **Calendar** to change the date.',
+    '### Keyboard', '**Ctrl+K** to search · **Ctrl+Shift+P** for commands\n\nPress **Ctrl+A** once for the current block and twice for the whole note body.',
   ].join('\n\n'));
   return makeNotebookArchive('Light in the Tatras', notes).notes;
 }
