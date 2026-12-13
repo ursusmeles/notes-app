@@ -1,74 +1,88 @@
 # Using Notes
 
-[Overview](../README.md) · [Writing](#write-and-link-notes) · [Tasks](#daily-notes-and-tasks) · [Databases](#use-notes-as-a-database) · [Shortcuts](#keyboard-shortcuts) · [Sync](#sync-share-and-export)
+[Overview](../README.md) · [Writing](#write-and-link-notes) · [Finding notes](#find-and-organise-notes) · [Tasks](#daily-notes-and-tasks) · [Databases](#use-notes-as-a-database) · [Shortcuts](#keyboard-shortcuts) · [Sync](#sync-share-and-export)
 
-The examples use Polish menu labels. To change the language or appearance, open **Notes** at the top of the sidebar and choose **Język** or **Motyw**. These settings apply to the current device.
+To switch to English, open **Notes** at the top of the sidebar and choose **Language → English**. In the same menu, use **Theme** to change the appearance. Both settings apply to this device.
 
 ## Start a notebook
 
-Choose **Nowa**, give the note a title, then press Enter or the keyboard’s Next key to start writing. Notes saves on this device as you type. You can work without pairing a notebook.
+Choose **New** in the sidebar, give the note a title, then press Enter or the keyboard’s Next key to start writing. Notes saves on this device as you type. You can start offline without a server.
 
-- **Web.** Open your Notes site in Chrome or Edge and use the install option in the address bar or browser menu. Open the installed app online once so it can cache the editor. To finish an update, close all Notes tabs and windows, then reopen online.
-- **Android.** [Download the signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk) or [build one locally](development.md#build-android-locally). Long-press the launcher icon for a new note, a task, search or today’s note. Updates must use the same signing certificate.
+- **Web** — Open your Notes site in Chrome or Edge and use the install option in the address bar or browser menu. Open the installed app online once so it can cache the editor. To finish an update, close all Notes tabs and windows, then reopen online.
+- **Android** — [Download the signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk) or [build one locally](development.md#build-android-locally). Press and hold the app icon for **New note**, **New task**, **Search** or **Today’s note**. Updates must use the same signing certificate.
 
-An unpaired notebook lives in the app or browser profile where you created it. Export a copy before clearing site data or uninstalling the app.
+An unpaired notebook lives in the app or browser profile where you created it. [Export a copy](#sync-share-and-export) before clearing site data or uninstalling the app.
 
 ## Write and link notes
 
-Type `/` at the start of a block or after a space. Filter the menu by typing a name, then pick a result. On a phone, the formatting bar appears with the keyboard. Swipe across it for more tools.
+Type `/` at the start of a block or after a space. Type part of a command name, then choose a result. On a phone, the formatting bar appears with the keyboard. Swipe across it for more tools.
 
 | To do this | Try this |
 | --- | --- |
-| Create a child note | Type `/nowa notatka` or choose **Nowa podnotatka** in the command palette. |
-| Link a page or a heading | Type `[[` and a title. Add `#` to choose a heading. You can create a missing note from the picker. |
+| Create a child note | Type `/new note` and choose **New note**, or open the command palette with Ctrl+Shift+P and choose **New subnote**. |
+| Link a note or heading | Type `[[` and a title. Add `#` to choose a heading. You can create a missing note from the picker. |
 | Add a web link | Paste a URL over a selection to keep the wording. For a preview, type a URL starting with `https://`, `http://` or `www.`, then press Space. |
-| Insert a simple table or two columns | Use `/tabela` or `/kolumny`. Columns stack on narrow screens. |
-| Add images or a file | Use `/galeria` or `/plik`. Tap a gallery image to open it full screen. Swipe or use the arrow keys to browse. |
+| Insert a simple table or two columns | Use `/table` for **Table** or `/columns` for **Two columns**. Columns stack on narrow screens. |
+| Add images or a file | Use `/gallery` or `/file`. Tap a gallery image to open it full screen. Swipe or use the arrow keys to browse. |
 | Start a checklist | Type `[]` at the start of a paragraph. Enter creates another unchecked item. |
 | Insert a date | Type `@` for the picker or enter `@27.03.2027 18:30` or `@2027-03-27`. Tap the date to change or remove it. |
 | Add a divider | Type `---` and press Enter. Press Backspace immediately to undo the conversion. |
 
 Dates turn orange at **local midnight on the previous day**, whatever the scheduled time. They turn red when that time arrives. A date without a time stays orange through the end of that day and turns red at the following midnight. Dates do not send notifications.
 
-In prose, `--` becomes an em dash and a spaced hyphen becomes an en dash. Notes also uses Polish quotation marks and keeps single-letter words with the next word. To enter code, use inline code or a fenced block. Click the language label to search by name or extension.
+In prose, `--` becomes an em dash and a spaced hyphen becomes an en dash. Notes also uses Polish-style quotation marks and keeps certain single-letter words with the next word. To enter code, use inline code or a fenced block. Click the language label on a code block to search by name or extension.
 
-Tap the page icon to search for an emoji or choose a line icon. Choose **Dodaj okładkę** from the three-dot menu. Pick one of 13 offline illustrations, upload a file or search Unsplash on a connected server. Drag the preview to frame the cover and save. You can also choose Geist Sans or Geist Mono per note. Under **Kopiuj jako**, choose **Markdown** or **Zwykły tekst**. Code keeps its monospace font. **Tryb czytania** hides editing controls while checklists and toggles stay interactive. Use **Spis treści** to jump to a heading and **Statystyki** to check the length of the note.
+### Customise and read a note
+
+Tap the icon beside the title to search for an emoji or choose a line icon. Open the note’s three-dot menu for the following options.
+
+- **Add cover** opens **Illustrations** with 13 offline covers. Choose **File** to upload an image or **Unsplash** to search photos if your server supports it. Drag the preview to frame the cover, then choose **Save**.
+- **Use Geist Mono** or **Use Geist Sans** changes the font for this note. Code stays in monospace.
+- **Copy as** lets you choose **Markdown** or **Plain text**.
+- **Reading mode** hides editing controls. Checklists and toggles stay interactive. Choose **Edit** to resume writing.
+- **Outline** jumps to a heading. **Writing statistics** shows the length of the note.
 
 ## Find and organise notes
 
-Open **Szukaj...** in the sidebar for recent notes. After three characters, local search matches titles and content. Type `>` to search commands. On desktop, open several tabs and use the outline at the right edge of a note with headings. Switching notes keeps recent undo history for unchanged notes during this session. Reloading clears it.
+Choose **Search…** in the sidebar or press Ctrl+K to see recent notes. After three characters, local search matches titles and content. Type `>` to search commands. On desktop, you can open several tabs and use the outline at the right edge of a note with headings. Switching notes keeps recent undo history for unchanged notes during this session. Reloading clears it.
 
 - Swipe from the left edge to open the sidebar. Swipe back to close it. Swipe across the top bar to switch notes.
-- Use **Przypnij** to keep a note near the top. To move it, choose **Przenieś do…** or press and hold its row. Drop on a note to nest it, or between rows to reorder. Breadcrumbs lead back to parents.
-- On desktop, right-click a row or press **Shift+F10** for its menu. Drag in the editor margin to select several blocks, then use a handle to move them. On a phone, dismiss the keyboard and hold a block to drag it.
-- Swipe a note right for **Archiwizuj**. Find it under **Archiwum i szablony** and choose **Przywróć** to restore it. Swiping left reveals **Usuń**. Confirming permanently deletes the note and all descendants.
-- To reuse a layout, create a template under **Archiwum i szablony**. Use the arrow beside **Nowa** to start from a template.
+- Use **Pin** to keep a note near the top. To move it, choose **Move to…** or press and hold its row. Drop it on a note to nest it, or between rows to reorder. Use the breadcrumbs above the title to return to a parent.
+- On desktop, right-click a row or press Shift+F10 for its menu. Drag in the editor margin to select several blocks, then use a handle to move them. On a phone, dismiss the keyboard and hold a block to drag it.
+- Swipe a note right for **Archive**. To bring it back, open **Archive and templates** and choose **Restore**. Swipe left for **Delete**. Confirming permanently deletes the note and all its descendants.
+- To reuse a layout, create a template under **Archive and templates**. Use the arrow beside **New** to start from a template.
 
 ### Daily notes and tasks
 
-**Notatki dzienne** shows daily notes by month, newest first. Switch to **Kalendarz** to open a date with a note. **Dodaj dzisiejszą notatkę** creates one note per local day. Once it exists, the button opens it. The breadcrumb takes you back to the list or calendar.
+**Daily notes** groups notes by month, newest first. Choose **Add today’s note** to create one for the current local date. Once it exists, the button changes to **Open today’s note**. Switch to **Calendar** to open a note by date. The breadcrumb takes you back to the list or calendar.
 
-New daily notes need no separate **Dziennik** page. Older daily notes keep their links and locations. Notes hides the old generated container when it has no other content. In the sidebar’s **Notes** menu you can choose a parent and template or hide the daily note and task shortcuts.
+Use **Notes → Daily note settings…** to choose a parent and template. You can also hide **Daily notes** or **All tasks** in the **Notes** menu. Older daily notes keep their links and locations. Notes hides the old **Journal** page if it contains nothing else.
 
-**Wszystkie zadania** groups Markdown tasks and database checklists by source. Tap a group heading to fold it or the arrow to open the note. Drag a group heading to change the order, or hold it first on a touchscreen. With the keyboard, focus the grip and use Space, ↑ or ↓, then Space. The order and folded groups are saved for this notebook on this device. The sidebar order stays the same. With multiple groups, the top bar can fold or expand them together. **Zrobione** shows the completed count and toggles those tasks. Checking an item updates its source. Quick tasks from the command palette or Android shortcut go to **Zadania**.
+**All tasks** groups Markdown tasks and database checklists by source note. Checking an item updates its source. Quick tasks from the command palette or the Android shortcut go to **Tasks**.
 
-On Android, share text or a URL to Notes and select a notebook. Notes creates **Zapisane** at the top level if needed. Text becomes a child note. A single URL becomes a rich link at the top of **Zapisane**.
+- Tap a group heading to collapse or expand it. Use the arrow to open the source note.
+- With multiple groups, use **Collapse all** or **Expand all** in the top bar. **Done** shows the completed count and lets you show or hide completed tasks.
+- Drag a group heading to reorder groups. On a touchscreen, press and hold first. With a keyboard, focus the handle, press Space, move with ↑ or ↓ and press Space again. Notes remembers the order and collapsed groups for this notebook on this device. The sidebar order stays the same.
+
+On Android, share text or a URL to Notes and select a notebook. Notes creates a top-level note called **Saved** if needed. Text becomes a child note. A single URL becomes a rich link at the top of **Saved**.
 
 ## Use notes as a database
 
-Open the parent’s three-dot menu and choose **Zamień w bazę danych**. Its direct children become entries. Each entry opens at the usual note width. Tap **Właściwości** to fold or expand fields. Notes remembers this choice for all entries of that database on this device. **Zamień w notatkę** returns to the Markdown body and preserves the database settings.
+Open the parent note’s three-dot menu and choose **Turn into a database**. Its direct children become entries. Each entry opens as a regular note. Tap **Properties** to collapse or expand its fields. Notes remembers this choice for all entries in that database on this device. **Turn into a note** returns to the Markdown body and preserves the database settings.
 
-[![Atlas szlaków in light mode with trails grouped by status, dates and progress bars](images/board.png)](images/board.png)
+[![Trail atlas in Board view, with trails grouped by status and cards showing dates and progress](images/board.png)](images/board.png)
 
-1. Under **Opcje widoku → Właściwości bazy**, add fields such as status, date or progress.
-2. Use **Ustawienia widoku → Układ** to choose a table, list, board, gallery, calendar or timeline. Each view keeps its own filters, sorting and visible properties.
-3. Type `/baza` in another note and choose a source view. Changing its filters affects only this copy. Editing an entry changes the source. **Usuń z notatki** removes the embedded view.
+1. Open **View options → Database properties** to add fields such as **Status**, **Date** or **Progress**.
+2. Open **View options → View settings → Layout** and choose **Table**, **List**, **Board**, **Gallery**, **Calendar** or **Timeline**. Each view keeps its own filters, sorting and visible properties.
+3. To show a view in another note, type `/linked`, choose **Link database view** and select the source view. Changing filters affects only this copy. Editing an entry changes the source. **Remove from note** removes the embedded view.
 
-**Lista** works without a checkbox. Add a **Pole wyboru** property to turn it into a checklist. The first list view supplies tasks to **Wszystkie zadania**. Unchecked entries appear first unless you choose another sort. In **Kolumny widoku**, set title width to **Auto** to align other fields to the right. Tables and lists can group entries. On a board, drag cards across columns or edit the subgroup field to change sections.
+**List** works without a checkbox. Add a **Checkbox field** property to turn it into a checklist. The first list view supplies tasks to **All tasks**. Unchecked entries appear first unless you choose another sort. In **View settings → View columns**, set the width of **Title** to **Auto** to align other fields to the right.
 
-**Galeria** uses the note cover or first image. **Oś czasu** plots entries between two dates. **Relacja** links entries across databases in the same notebook. **Podsumowanie relacji** can count linked entries, calculate totals or averages, find minimums or maximums, and report checkbox completion. A rollup cannot use another rollup as its input.
+**Table** and **List** can group entries. In **Board**, drag cards across columns or edit the subgroup field to change sections. **Gallery** uses the note cover or first image. **Timeline** plots entries between two dates.
 
-Right-click an entry for **Duplikuj**. Use **Ctrl+click** or **Opcje widoku → Zaznacz wpisy** to change a property, duplicate, move or archive multiple entries. Select all applies to the filtered result.
+**Relation** links entries across databases in the same notebook. **Rollup** can count linked entries, calculate totals or averages, find minimums or maximums, and report checkbox completion. A rollup cannot use another rollup as its input.
+
+Right-click an entry and choose **Duplicate** to copy it. Use Ctrl+click or **View options → Select entries** to change a property, duplicate, move or archive multiple entries. **Select all** applies to the filtered result.
 
 ## Keyboard shortcuts
 
@@ -87,10 +101,10 @@ Type a bracket or quotation mark around selected text to wrap it. Hold Alt while
 
 ## Sync, share and export
 
-Use the notebook picker at the bottom of the sidebar. Under **Notesy**, choose **Dołącz kluczem** and enter the server address and invitation. See [server setup](self-hosting.md#set-up-access) to create a notebook or manage access.
+Open the notebook picker at the bottom of the sidebar. In **Notebooks**, choose **Join with a key** and enter the server’s HTTPS address and invitation key. See [server setup](self-hosting.md#set-up-access) to create a notebook or manage access.
 
-Edits save locally and sync while Notes is open. If two devices change the same note offline, look for a second copy marked **kopia konfliktowa**. Compare the copies before deleting either one.
+Edits save locally and sync while Notes is open. If two devices edit the same note offline, look for a second copy at the top level of the notebook. Compare the copies before deleting either one.
 
-The server stores readable notes. **Udostępnij...** creates a live, read-only link on a connected notebook. Anyone with the URL can read it. Check the fields and expiry before creating a link. **Zmień link** invalidates the previous URL. Embedded views, relations and rollups stay private. A view filtered by a relation or rollup cannot be shared.
+The server can read synced notes. On a connected notebook, **Share…** creates a live, read-only link. Anyone with the URL can read it. Check the fields and expiry before creating a link. **Change link** invalidates the previous URL. Embedded views, relations and rollups stay private. A view filtered by a relation or rollup cannot be shared.
 
-Choose **Eksportuj notes** from the notebook menu to save a readable `.notes.json` file. Treat it as private. It excludes access keys. **Importuj** opens a separate notebook locally or on a server with the owner key. The archive size limit is 64 MiB.
+Choose **Export notebook** from the notebook menu to save a readable `.notes.json` file. Treat it as private. It excludes access keys. **Import** opens a separate notebook locally or on a server with the owner key. The archive size limit is 64 MiB.
