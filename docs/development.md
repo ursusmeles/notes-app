@@ -26,6 +26,8 @@ Run `npm run build:demo` then `node scripts/serve-demo.mjs` and open <http://127
 
 Serve `dist-demo/` at the root of its own HTTPS origin. The demo has no sync API. It creates a local copy of the [sample notebook](../src/demo/sample.ts) on the first visit. Later deployments leave edits intact. **Demo · Saved locally** in the sidebar opens export and reset. Reset replaces this browser’s demo copy after confirmation.
 
+To use the existing Notes HTTP listener, put the public demo build in `dist-demo/` alongside `dist/` and set `NOTES_DEMO_HOST` to a separate hostname such as `demo.example.org`. Forward the demo hostname in the HTTP Host header. The static handler only serves the demo files and rejects API requests. Leave this variable unset for a regular installation.
+
 ## Choose checks
 
 | Command | Coverage |

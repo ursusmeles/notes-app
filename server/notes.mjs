@@ -8,6 +8,7 @@ import { notebookArchiveLimit } from '../shared/notebookArchive.mjs';
 import { openNotebooks } from './notebooks.mjs';
 import { openStore, RequestError } from './store.mjs';
 import { searchPhotos, trackCover } from './unsplash.mjs';
+import { serveDemo } from './staticDemo.mjs';
 
 const directory = resolve(process.env.NOTES_DATA || 'data');
 const releases = resolve(directory, 'android-updates');
@@ -53,7 +54,12 @@ if (command) {
     '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8',
     '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
   const bearer = req => /^Bearer ((?:create_)?[A-Za-z0-9_-]{43})$/.exec(req.headers.authorization || '')?.[1];
+  const demoHost = process.env.NOTES_DEMO_HOST?.toLowerCase();
   const serve = createServer(async (req, res) => {
+    // Match the dedicated virtual host before any API, share or private asset route.
+    if (demoHost && req.headers.host?.split(':', 1)[0].toLowerCase() === demoHost) {
+      return serveDemo(req, res);
+    }
     const reply = (status, data) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(data === undefined ? undefined : JSON.stringify(data));

@@ -3,7 +3,10 @@ import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { readNotebookArchive } from '../shared/notebookArchive.mjs';
-import { server } from './serve-demo.mjs';
+import { createServer } from 'node:http';
+import { serveDemo } from '../server/staticDemo.mjs';
+
+const server = createServer(serveDemo);
 
 const browser = await chromium.launch({ executablePath: process.env.NOTES_CHROME });
 try {
