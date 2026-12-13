@@ -15,6 +15,11 @@ const fields: Property[] = [
   { id: 'done', type: 'checkbox', name: 'Printed' },
   { id: 'progress', type: 'progress', name: 'Progress', display: 'bar' },
 ];
+const gear: Property[] = [
+  { id: 'weight', type: 'number', name: 'Grams' }, { id: 'done', type: 'checkbox', name: 'Packed' },
+  { id: 'routes', type: 'relation', name: 'Trails', databaseId: 'atlas' },
+  { id: 'count', type: 'rollup', name: 'Uses', relationId: 'routes', aggregate: 'count' },
+];
 
 function view(type: View['type'], show: string[], properties = fields): View {
   return {
@@ -30,10 +35,18 @@ function view(type: View['type'], show: string[], properties = fields): View {
   };
 }
 
+function linked(source: string, layout: View) {
+  return '::notesDatabase{source="' + source + '" layout="' + encodeURIComponent(JSON.stringify(layout)) + '"}';
+}
+
+function shortcuts(...links: [string, string][]) {
+  return links.map(([id, title]) => `[${title}](notes://note/${id} "notes:auto")`).join('\u2003');
+}
+
 const trails = [
-  ['peaks', 'Red Peaks', 'field', 65, 0, 'That red speck on the ridge in frame 22 is a walker. I nearly cleaned it up thinking it was dust.'],
-  ['lake', 'Lakeside shelter', 'done', 100, -3, 'Anka picked the one with the kitchen light on. She can tell who was on the early shift from the way the blind is rolled up.'],
   ['forest', 'Roztoka Valley', 'plan', 15, 3, 'Go back to the bend just past the wooden bridge. Last time I was on the wrong side of the stream.'],
+  ['lake', 'Lakeside shelter', 'done', 100, -3, 'Anka picked the one with the kitchen light on. She can tell who was on the early shift from the way the blind is rolled up.'],
+  ['peaks', 'Red Peaks', 'field', 65, 0, 'That red speck on the ridge in frame 22 is a walker. I nearly cleaned it up thinking it was dust.'],
   ['twilight', 'Black Lake', 'field', 50, 1, 'The far bank’s gone black on the proof. Try the lighter scan.'],
   ['valley', 'Alpine meadows', 'done', 100, -5, 'Printed on the last sheet of cotton rag. Looks good even with the yellow bulbs in the dining room.'],
   ['ponds', 'Five Lakes Valley', 'plan', 25, 5, 'Kuba has a phone shot from the little bridge where you can see three roofs in a row. Ask him for the pin.'],
@@ -65,17 +78,14 @@ export async function sampleNotes() {
     });
   }
 
-  const shots: View = { ...view('list', ['stage']), name: 'Still to print',
-    filters: [{ id: 'todo', property: 'done', op: 'eq', value: false }] };
+  const prints = linked('atlas', { ...view('list', ['stage']), name: 'Still to print',
+    filters: [{ id: 'todo', property: 'done', op: 'eq', value: false }] });
+  const packing = linked('gear', { ...view('list', ['weight'], gear), name: 'Camera bag' });
   add('light', 'Light in the Tatras', 'mountain', [
-    'Anka taped six sheets of A4 above the long table at the hut and sent me a photo. They look tiny up there. I’ll take an A3 print up tomorrow.',
-    '## Morning bus',
-    '- [x] Borrow a tube from the print shop\n- [ ] Pack the print and a tape measure\n- [ ] Meet Kuba @' + day(1) + ' 05:15',
-    '## Six for the wall',
-    'The shortlist’s in the [Trail atlas](notes://note/atlas). Put [Black Lake](notes://note/twilight) furthest from the window. Too much glare on that one.',
-    '::notesDatabase{source="atlas" layout="' + encodeURIComponent(JSON.stringify(shots)) + '"}',
-    ':::toggle{collapsed=true}\n### If it rains\n\nAsk Anka for the key to the drying room. I still want a picture of all those boots under the window.\n:::',
-    '> [!CALLOUT blue]\n>\n> Leave 12 mm around each print. The frame cut off the tops of the trees on the first two [print tests](notes://note/prints).',
+    shortcuts(['studio', 'Field notes'], ['journal', 'Photography journal'], ['prints', 'Print tests'], ['reading', 'Reading list']),
+    '::::columns\n:::column\n' + prints + '\n:::\n\n:::column\n' + packing + '\n:::\n::::',
+    linked('atlas', { ...view('gallery', []), name: 'Six for the wall' }),
+    shortcuts(['start', 'Getting started'], ['blocks', 'Block showcase']),
   ].join('\n\n'), { cover: 'tatras' });
 
   add('atlas', 'Trail atlas', 'map', '', { data: { config: { enabled: true, properties: fields, views: [
@@ -98,11 +108,6 @@ export async function sampleNotes() {
   add(dailyId(day(-1)), 'By the lake', 'aperture', 'Sat on the jetty for half an hour waiting for a duck to get out of the shot. Just looked at the contact sheet. I like the one with the duck.\n\n- [ ] Make a small copy for Kuba');
   add(dailyId(day(-2)), 'Frame 37', 'sun', 'There’s half a frame left at the end of roll 7. The lab skipped it, but I can see Kuba laughing through the magnifier.\n\n- [ ] Scan the end of the strip by hand');
 
-  const gear: Property[] = [
-    { id: 'weight', type: 'number', name: 'Grams' }, { id: 'done', type: 'checkbox', name: 'Packed' },
-    { id: 'routes', type: 'relation', name: 'Trails', databaseId: 'atlas' },
-    { id: 'count', type: 'rollup', name: 'Uses', relationId: 'routes', aggregate: 'count' },
-  ];
   add('gear', 'Camera gear', 'camera', '', { data: { config: { enabled: true, properties: gear, views: [
     view('table', ['done', 'weight', 'routes', 'count'], gear), view('list', ['weight'], gear),
   ] } } });
@@ -135,10 +140,20 @@ export async function sampleNotes() {
   ].join('\n\n'));
   add('start', 'Getting started', 'compass', [
     'Edit anything here. Your copy stays in this browser. To keep a file or start over, open **Demo · Saved locally** at the bottom of the sidebar.',
-    '## Writing', 'Type `/` for blocks or `[[` to link a note. This checklist also appears in **All tasks**.',
+    '## Writing', 'Type `/` for blocks or `[[` to link a note. Try editing the [Block showcase](notes://note/blocks "notes:auto"). This checklist also appears in **All tasks**.',
     '- [ ] Pick a photo for the wall\n- [ ] Add a note about the paper',
     '## Moving things around', 'Open the [Trail atlas](notes://note/atlas) in **Board** and drag a card to another column. Switch to **Calendar** to change the date.',
     '### Keyboard', '**Ctrl+K** to search · **Ctrl+Shift+P** for commands\n\nPress **Ctrl+A** once for the current block and twice for the whole note body.',
+  ].join('\n\n'));
+  add('blocks', 'Block showcase', 'notebook', [
+    'Anka taped six sheets of A4 above the long table at the hut and sent me a photo. They look tiny up there. I’ll take an A3 print up tomorrow.',
+    '## Morning bus',
+    '- [x] Borrow a tube from the print shop\n- [ ] Pack the print and a tape measure\n- [ ] Meet Kuba @' + day(1) + ' 05:15',
+    '## Six for the wall',
+    'The shortlist’s in the [Trail atlas](notes://note/atlas). Put [Black Lake](notes://note/twilight) furthest from the window. Too much glare on that one.',
+    prints,
+    ':::toggle{collapsed=true}\n### If it rains\n\nAsk Anka for the key to the drying room. I still want a picture of all those boots under the window.\n:::',
+    '> [!CALLOUT blue]\n>\n> Leave 12 mm around each print. The frame cut off the tops of the trees on the first two [print tests](notes://note/prints).',
   ].join('\n\n'));
   return makeNotebookArchive('Light in the Tatras', notes).notes;
 }
