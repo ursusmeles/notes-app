@@ -2,7 +2,9 @@
 
 **Free and open source** Markdown notebook for Android and the web, by [ursusmeles](https://github.com/ursusmeles) at Helio62. Write, search and organise notes offline in English or Polish. Sync is optional and runs on a server you host.
 
-**[Download the Android APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk)** · [Self-hosting instructions](docs/self-hosting.md) · [User guide](docs/guide.md) · [Changelog](CHANGELOG.md)
+**[Try Notes in your browser](https://try-notes.helio62.pl/)** · **[Download the Android APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk)** · [Self-hosting instructions](docs/self-hosting.md) · [User guide](docs/guide.md) · [Changelog](CHANGELOG.md)
+
+The demo opens your own editable copy of *Light in the Tatras*. Changes stay in this browser. Choose **Demo · Saved locally** in the sidebar to export your copy or reset it.
 
 ![Notes in dark and light mode](docs/images/cover.jpg)
 

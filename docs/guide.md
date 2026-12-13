@@ -6,6 +6,8 @@ To switch to English, open **Notes** at the top of the sidebar and choose **Lang
 
 ## Start a notebook
 
+[Try the sample notebook](https://try-notes.helio62.pl/) to explore Notes without setting up a server. You can edit the sample offline after the first load. Choose **Demo · Saved locally → Export notebook** to keep a copy, or **Reset sample notebook** to start over. Reset affects the demo in every tab of this browser.
+
 Choose **New** in the sidebar, give the note a title, then press Enter or the keyboard’s Next key to start writing. Notes saves on this device as you type. You can start offline without a server.
 
 - **Web** — Open your Notes site in Chrome or Edge and use the install option in the address bar or browser menu. Open the installed app online once so it can cache the editor. To finish an update, close all Notes tabs and windows, then reopen online.
