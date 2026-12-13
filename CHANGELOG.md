@@ -1,0 +1,108 @@
+# Changelog
+
+[Notes](README.md) · [User guide](docs/guide.md)
+
+## 1.5.5 · 13 December 2026 · Web and Android
+
+- The cover picker includes 13 offline illustrations. Choose a scene, adjust the crop and save. Covers travel with the notebook.
+- Enter your own HTTPS server when creating, joining or importing a notebook.
+- First public release of the source, self-hosting instructions and [signed Android app](https://github.com/ursusmeles/notes-app/releases/tag/v1.5.5).
+
+Earlier versions are listed below for context.
+
+## 1.5.4 · 13 December 2026 · Web and Android
+
+- The sidebar follows your swipe and settles according to release speed and remaining distance.
+- On touchscreens, changing database settings and browsing pickers keeps the keyboard closed until you tap a field. View settings tabs stay in place, and the mobile view switcher uses the same chevron as **Nowa**.
+
+## 1.5.3 · 13 December 2026 · Web and Android
+
+- **Notatki dzienne** replaces the Today shortcut. Browse daily notes by month or calendar and open or create today’s note. Existing entries keep their links. New ones no longer need a Journal page.
+- Drag pages in **Wszystkie zadania** to reorder them. Each notebook remembers the order and which groups are folded on this device.
+
+## 1.5.2 · 13 December 2026 · Web
+
+- **Lista** works without a checkbox. New journals use this view and show the newest days first.
+- Database entries use standard note margins. Folding properties applies to every entry in the database on this device.
+- **Wszystkie zadania** has tighter rows, folding by note or all at once, and a **Zrobione** count in place of the eye. Quick capture stays in the command palette and Android shortcut.
+- The note menu groups copy formats under **Kopiuj jako**. Use `/nowa notatka` and `/plik` for subnotes and files.
+
+## 1.5.1 · 13 December 2026 · Web
+
+- Nested notes keep the current page visible until the next note is ready. Enter opens a child note and Space starts reordering.
+- Dialogs fade out without flashing. The emoji picker opens before its search index finishes loading.
+
+## 1.5.0 · 12 December 2026
+
+- **Writing** now includes find and replace, heading links, backlinks, tables, columns, image galleries and file blocks. Type `@` to add a date or time.
+- **Search** can run commands and switch notes by title. Switching notes keeps recent undo history for the session.
+- **Daily notes and tasks** are available from the sidebar. Android gained home screen shortcuts.
+- **Databases** gained embedded views, galleries, timelines, grouping and bulk edits. New fields support relations, rollups and progress.
+- **Offline storage** in the browser moved to IndexedDB. After the first sync, compatible clients exchange only changes. Older clients see galleries and timelines as tables.
+
+## 11 December 2026
+
+| Version | Changes |
+| --- | --- |
+| 1.4.4 | Choose which properties appear on calendar cards directly from the calendar. |
+| 1.4.3 | Choose the fields on Kanban cards and the decimal precision for rounding formulas up. |
+| 1.4.2 | Database columns gained summaries and more width options. |
+| 1.4.1 | Desktop tabs reopen when you return to Notes. |
+| 1.4.0 | Desktop tabs, note templates and file attachments. |
+| 1.3.2 | Notes opens the first pinned or top-level note. Rich links keep custom labels. |
+| 1.3.1 | Fixed dragging across toggles and callouts. Labelled links gained favicons. |
+| 1.3.0 | Added English alongside Polish and a language switch in settings. |
+| 1.2.2 | Right-click individual editor elements on desktop. |
+| 1.2.1 | Set a minimum width for database columns on phones. |
+
+## 10 December 2026
+
+| Version | Changes |
+| --- | --- |
+| 1.2.0 | Share a live, read-only link to a note or database view. |
+| 1.1.1 | Updated the app icon and fixed deletion around callouts and page links. |
+| 1.1.0 | Callouts, links between notes and database formulas. |
+| 1.0.3 | Adjusted row spacing in the archive. |
+| 1.0.2 | Archive entries can collapse. Database rows take less space. |
+| 1.0.1 | Reduced the work needed to switch notes. |
+| 1.0.0 | Import and export notebooks. Owners can manage devices and rotate invitations. |
+| 0.16.9 | Drag sideways from the editor margin to move a block, or vertically to select several. |
+| 0.16.8 | Extended block controls into the margin and added the app version to the interface. |
+| 0.16.7 | Select multiple blocks on desktop. |
+| 0.16.6 | Restored Quick Capture in the Android share menu. |
+| 0.16.5 | Removed Quick Capture from the Android share menu. |
+| 0.16.4 | Android updates switched to signed release builds using the existing key. |
+| 0.16.3 | Removed the tooltip over the desktop block handle. |
+| 0.16.2 | Made block handles easier to reach from the margin. |
+| 0.16.1 | Updated desktop formatting commands and the installed web app icon. |
+| 0.16.0 | Calendar view for databases. |
+| 0.15.0 | Desktop slash commands, floating formatting controls and block handles. List titles size automatically. |
+| 0.14.0 | Offline search, Android Quick Capture and the compact **Lista** view with unchecked tasks first. |
+
+## 9 December 2026
+
+| Version | Changes |
+| --- | --- |
+| 0.13.0 | Note covers from uploads or Unsplash, plus desktop context menus for notes. |
+| 0.12.5 | Restricted server notebook creation to the owner. |
+| 0.12.4 | Move items between lists and change their nesting level. |
+| 0.12.3 | Drag individual Markdown list items to reorder them. |
+| 0.12.2 | Adjusted heading spacing and the animation when dragging blocks. |
+| 0.12.1 | Press and hold a block to move it. |
+| 0.12.0 | Light and system themes, block quotes and horizontal dividers. |
+| 0.11.1 | Updated sync feedback and added archive and delete actions to the note menu. |
+| 0.11.0 | Join a shared notebook with an invitation key. |
+| 0.10.1 | Collapse sidebar branches, reorder columns and adjust their widths. |
+| 0.10.0 | Table and Kanban views for child notes, with properties, filters and sorting. |
+| 0.9.0 | Paired Android devices can install updates from Notes. |
+| 0.8.0 | Browser installation on Windows, image blocks and syntax highlighting. |
+| 0.7.0 | Self-hosted HTTPS sync with separate pairing for each device. |
+| 0.6.5 | Breadcrumbs for nested notes and a themed Android icon. |
+| 0.6.4 | Choose Geist Sans or Geist Mono per note. |
+| 0.6.3 | Offline emoji search and a fix for the Android formatting bar. |
+| 0.6.2 | Fixed drawer motion and adjusted spacing in notes and sidebar rows. |
+| 0.6.1 | Type `[]` to start a checklist. New items start unchecked. |
+| 0.6.0 | Moved the archive to the bottom of the sidebar and added restore and delete gestures. |
+| 0.5.0 | Swipe to archive or delete notes. Deleting a parent also removes its children. |
+| 0.4.0 | Swipe to open or close the drawer. Press Space after a URL for a rich preview. |
+| 0.3.0 | First recorded Android build. Offline Markdown editing in Polish, nested notes, icons and link previews. |

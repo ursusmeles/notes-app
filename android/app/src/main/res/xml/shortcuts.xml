@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="notes_new"
+        android:icon="@drawable/shortcut_new"
+        android:shortcutShortLabel="@string/shortcut_new">
+        <intent
+            android:action="pl.helio62.notes.shortcut.NEW"
+            android:targetPackage="pl.helio62.notes"
+            android:targetClass="pl.helio62.notes.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="notes_task"
+        android:icon="@drawable/shortcut_task"
+        android:shortcutShortLabel="@string/shortcut_task">
+        <intent
+            android:action="pl.helio62.notes.shortcut.TASK"
+            android:targetPackage="pl.helio62.notes"
+            android:targetClass="pl.helio62.notes.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="notes_search"
+        android:icon="@drawable/shortcut_search"
+        android:shortcutShortLabel="@string/shortcut_search">
+        <intent
+            android:action="pl.helio62.notes.shortcut.SEARCH"
+            android:targetPackage="pl.helio62.notes"
+            android:targetClass="pl.helio62.notes.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="notes_today"
+        android:icon="@drawable/shortcut_today"
+        android:shortcutShortLabel="@string/shortcut_today">
+        <intent
+            android:action="pl.helio62.notes.shortcut.TODAY"
+            android:targetPackage="pl.helio62.notes"
+            android:targetClass="pl.helio62.notes.MainActivity" />
+    </shortcut>
+</shortcuts>

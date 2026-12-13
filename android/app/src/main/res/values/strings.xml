@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Notes</string>
+    <string name="title_activity_main">Notes</string>
+    <string name="package_name">pl.helio62.notes</string>
+    <string name="custom_url_scheme">pl.helio62.notes</string>
+    <string name="capture_empty">Brak tekstu do zapisania.</string>
+    <string name="capture_failed">Nie udało się przyjąć udostępnionej treści.</string>
+    <string name="capture_saved">Zapisano w notesie „%1$s”.</string>
+    <string name="update_available">Dostępna aktualizacja Notes</string>
+    <string name="update_version">Możesz zainstalować wersję %1$s.</string>
+    <string name="update_later">Później</string>
+    <string name="update_install">Pobierz i zainstaluj</string>
+    <string name="update_downloading">Pobieranie aktualizacji…</string>
+    <string name="update_download_failed">Nie udało się pobrać aktualizacji</string>
+    <string name="update_install_failed">Nie udało się otworzyć instalatora Androida.</string>
+    <string name="app_close">Zamknij</string>
+    <string name="app_retry">Spróbuj ponownie</string>
+    <string name="notebook_invalid_file">Nieprawidłowy plik notesu.</string>
+    <string name="notebook_save_failed">Nie udało się zapisać pliku notesu.</string>
+    <string name="preview_unavailable">Podgląd jest niedostępny.</string>
+    <string name="browser_unavailable">Nie znaleziono przeglądarki.</string>
+    <string name="link_invalid">Nieprawidłowy adres URL.</string>
+    <string name="shortcut_new">Nowa notatka</string>
+    <string name="shortcut_task">Nowe zadanie</string>
+    <string name="shortcut_search">Szukaj</string>
+    <string name="shortcut_today">Dzisiejsza notatka</string>
+</resources>

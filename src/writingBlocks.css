@@ -1,0 +1,147 @@
+.paper .milkdown .ProseMirror :is(.simple-table, .note-columns) {
+  position: relative;
+  min-inline-size: 0;
+}
+.simple-table > div {
+  inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  scrollbar-width: thin;
+}
+.paper .milkdown .simple-table table { table-layout: fixed; border-spacing: 0; border-collapse: separate; }
+.paper .milkdown .simple-table :is(td, th) {
+  border-inline-end: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+  vertical-align: top;
+  text-align: start;
+  font-weight: 400;
+  font-size: .925em;
+  padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+}
+.paper .milkdown .simple-table :is(td, th):last-child { border-inline-end: 0; }
+.paper .milkdown .simple-table tr:last-child > * { border-block-end: 0; }
+.paper .milkdown .simple-table td p, .paper .milkdown .simple-table th p { line-height: 1.5; max-inline-size: none; }
+.paper .milkdown .simple-table[data-header=true] th,
+.paper .milkdown .simple-table[data-column=true] tr > :first-child { background: var(--surface-raised); font-weight: 550; }
+.ProseMirror-focused .simple-table .active-cell, .simple-table .selectedCell { box-shadow: inset 0 0 0 1px var(--accent-text); }
+.simple-table.resize-column * { cursor: col-resize; }
+:is(.note-columns, .simple-table) > .block-tool {
+  position: absolute;
+  inset-inline-end: var(--space-1);
+  top: 0;
+  transform: translateY(-55%);
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: var(--radius);
+}
+.note-columns {
+  container-type: inline-size;
+  --column-gutter: clamp(24px, 3.8vw, 52px);
+}
+.note-columns-track {
+  display: grid;
+  gap: var(--column-gutter);
+  grid-template-columns: minmax(0, calc(var(--first) - var(--column-gutter) / 2)) minmax(0, 1fr);
+}
+.note-column { min-inline-size: 0; overflow-wrap: anywhere; }
+.note-columns-divider {
+  position: absolute;
+  inset-block: 0;
+  left: var(--first);
+  transform: translateX(-50%);
+  inline-size: 18px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  display: grid;
+  justify-items: center;
+}
+.note-columns-divider::before {
+  content: '';
+  inline-size: 1px;
+  block-size: 100%;
+  background: var(--border);
+  transition: background var(--motion-fast) var(--ease-circ-out);
+}
+.note-columns-divider:is(:hover, :focus-visible, :active)::before { background: var(--muted); inline-size: 2px; }
+@container (width < 560px) {
+  .note-columns-track { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .note-column + .note-column { padding-top: var(--space-4); border-top: 1px solid var(--border); }
+  .note-columns-divider { display: none; }
+}
+.managed-list { position: relative; }
+.managed-list > .list-tools {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(.5 * var(--prose-line));
+  transform: translateY(-50%);
+  inset-inline-end: 0;
+  gap: var(--space-1);
+  color: var(--muted);
+  font: 11px/1.5 var(--mono);
+  user-select: none;
+}
+.managed-list > .list-tools::before { content: attr(data-progress); }
+.managed-list:has(> .list-tools:not([data-progress=""])) > :nth-child(1 of .milkdown-list-item-block:not(.completed-hidden)) { padding-inline-end: 66px; }
+.managed-list > .list-tools .block-tool { background: var(--background); border-radius: var(--radius); }
+.paper .milkdown .ProseMirror .managed-list > .completed-hidden { display: none; }
+.managed-list.list-collapsed { min-height: 28px; }
+.managed-list.list-collapsed > .list-tools { inset-inline: var(--space-2) auto; }
+@media (hover: hover) {
+  .managed-list > .list-tools .block-tool { opacity: 0; transition: opacity var(--motion-fast) var(--ease-circ-out); }
+  .managed-list:not(:has(.managed-list:hover)):hover > .list-tools .block-tool,
+  .managed-list > .list-tools .block-tool:is([aria-expanded], :focus-visible) { opacity: 1; }
+}
+@media (hover: none) {
+  .managed-list > :nth-child(1 of .milkdown-list-item-block:not(.completed-hidden)) { padding-inline-end: 36px; }
+}
+
+.paper .milkdown .ProseMirror[contenteditable] .section-folded { display: none; }
+.heading-tools { display: none; }
+[data-current-note] .ProseMirror :is(h1, h2, h3, h4, h5, h6):has(.heading-tools) {
+  padding-inline-end: 64px;
+}
+[data-current-note] .heading-tools {
+  display: inline-flex;
+  position: absolute;
+  margin-inline-start: var(--space-1);
+  align-items: center;
+  block-size: 1lh;
+  user-select: none;
+}
+.heading-tools .block-tool { color: var(--quiet); }
+.heading-tools .block-tool:is(:hover, :focus-visible) { color: var(--text); }
+.heading-tools .block-tool .button-face { background: transparent; }
+.heading-tools .heading-fold .button-face::before {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform var(--motion-fast) var(--ease-circ-out);
+}
+.heading-tools .heading-fold[aria-expanded=false] .button-face::before { transform: rotate(-45deg); }
+.heading-copy:not([data-status]) .button-face::before {
+  inline-size: 15px;
+  block-size: 15px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l4-4a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-4 4a5 5 0 0 0 7 7L12 19'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.heading-copy[data-status] .button-face { display: none; }
+.heading-copy[data-status]::after { content: attr(data-status); }
+@media (hover: hover) {
+  .heading-tools .block-tool { opacity: 0; transition: opacity var(--motion-fast) var(--ease-circ-out); }
+  :is(h1, h2, h3, h4, h5, h6):is(:hover, :focus-within) .heading-tools .block-tool,
+  .heading-tools .block-tool:is([aria-expanded=false], [data-status]) { opacity: 1; }
+}
+@media (hover: none) {
+  [data-current-note] .ProseMirror :is(h1, h2, h3, h4, h5, h6):has(.heading-tools) {
+    padding-inline-end: 76px;
+  }
+}

@@ -1,0 +1,87 @@
+.paper:has(> .note-cover) { padding-block-start: 0; }
+.paper > .note-cover { margin-block-end: var(--space-2); }
+.notes-layout:not([data-desktop]) .paper > .note-cover {
+  --cover-height-increase: var(--space-1);
+  margin-left: calc(-1 * var(--pad-left));
+  margin-right: calc(-1 * var(--pad-right));
+  border-radius: 0;
+}
+
+.note-cover {
+  position: relative;
+  overflow: clip;
+  margin: 0;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.cover-frame { block-size: calc(clamp(88px, 17vw, 144px) + var(--cover-height-increase, 0px)); }
+.cover-frame img { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.cover-frame img[hidden] { display: none; }
+.cover-frame[data-crop] { cursor: grab; touch-action: none; user-select: none; }
+.cover-frame[data-crop]:active { cursor: grabbing; }
+.cover-frame:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.cover-credit { color: var(--quiet); font-size: 10px; line-height: 1.2; overflow-wrap: anywhere; }
+.cover-credit a { color: inherit; text-decoration: none; }
+.cover-credit a:is(:hover, :focus-visible) { color: var(--text); }
+.cover-credit a:focus-visible { outline: 1px solid currentColor; }
+.note-cover > .cover-credit {
+  position: absolute;
+  inset: auto var(--space-1) var(--space-1) auto;
+  max-inline-size: calc(100% - 2 * var(--space-1));
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+.notes-layout:not([data-desktop]) .paper > .note-cover > .cover-credit {
+  right: max(var(--space-1), var(--safe-right));
+  max-inline-size: calc(100% - max(var(--space-1), var(--safe-left)) - max(var(--space-1), var(--safe-right)));
+}
+
+.db-dialog.cover-dialog { inline-size: min(calc(100vw - 2 * var(--space-3)), 570px); }
+.cover-preview { display: grid; gap: var(--space-1); }
+.cover-sources, .cover-search, .cover-pages { display: flex; align-items: center; gap: var(--space-1); }
+.cover-sources { margin-block-end: var(--space-1); }
+.cover-sources button[aria-pressed='true'] > .button-face { background: var(--selected); color: var(--text); }
+.cover-upload { justify-self: start; }
+.cover-upload .button-face { gap: var(--space-2); }
+.cover-search input { flex: 1; min-inline-size: 0; }
+.cover-pages { justify-content: flex-end; }
+.cover-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 42%), 1fr));
+  gap: var(--space-2);
+  max-block-size: min(30dvh, 265px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: -3px;
+  padding: 3px;
+  list-style: none;
+}
+.cover-results figure { margin: 0; }
+.cover-results button {
+  display: block;
+  inline-size: 100%;
+  overflow: clip;
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.cover-results button[aria-pressed='true'] { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.cover-results img { display: block; inline-size: 100%; aspect-ratio: 1.7; object-fit: cover; }
+.cover-results .cover-credit { margin-block-start: var(--space-1); }
+.cover-status { margin: 0; color: var(--muted); font-size: 13px; }
+.cover-dialog .db-dialog-actions { position: sticky; z-index: 1; bottom: 0; padding-block: var(--space-1); background: var(--surface); }
+.cover-dialog .db-danger { margin-inline-end: auto; }
+
+.cover-illustrations {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-block-size: min(41dvh, 350px);
+  scrollbar-width: thin;
+}
+.cover-illustrations li:first-child { grid-column: 1 / -1; }
+.cover-illustrations img { aspect-ratio: 2; transition: transform var(--motion-fast) var(--ease-circ-out); }
+.cover-illustrations li:first-child img { aspect-ratio: 4.5; }
+.cover-illustrations button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (min-width: 500px) { .cover-illustrations { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cover-illustrations button:hover img { transform: scale(1.035); }
+}

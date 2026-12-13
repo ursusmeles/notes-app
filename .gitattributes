@@ -1,0 +1,3 @@
+public/revision.txt export-subst
+
+*.bat whitespace=cr-at-eol

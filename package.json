@@ -1,0 +1,48 @@
+{
+  "name": "offline-notes",
+  "version": "1.5.5",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "node --test --test-isolation=none scripts/*.test.mjs server/*.test.mjs",
+    "test:browser": "node scripts/browser-tests.cjs",
+    "build": "tsc --noEmit && vite build",
+    "android:sync": "npm run build && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/sqlite": "^8.1.1",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/clipboard": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/keyboard": "^8.0.6",
+    "@codemirror/language-data": "^6.5.2",
+    "@dnd-kit/core": "^6.3.1",
+    "@fontsource-variable/geist": "^5.2.0",
+    "@fontsource-variable/geist-mono": "^5.2.0",
+    "@lezer/highlight": "^1.2.5",
+    "@milkdown/crepe": "^7.0.0",
+    "@milkdown/kit": "^7.0.0",
+    "lucide-react": "^0.562.0",
+    "open-props": "^1.7.23",
+    "pdfjs-dist": "6.5.438",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remark-directive": "^4.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "playwright": "^1.65.1",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}

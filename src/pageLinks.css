@@ -1,0 +1,45 @@
+.paper .milkdown .ProseMirror .note-page-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+  cursor: pointer;
+}
+.note-page-link-icon, .note-page-link-arrow { display: inline-flex; flex: none; align-items: center; color: var(--muted); }
+.note-page-link-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.note-page-link-arrow { font-size: .85em; }
+.note-page-link:focus-visible { background-color: var(--focus-fill); border-radius: var(--radius-sm); }
+
+.page-link-picker {
+  position: fixed;
+  z-index: calc(var(--z-dock) + 1);
+  display: flex;
+  flex-direction: column;
+  padding: var(--menu-inset);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--menu-radius);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+  font-size: 13px;
+}
+.page-link-picker input {
+  min-inline-size: 0;
+  padding: var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  background: transparent;
+}
+.page-link-options { min-block-size: 0; overflow: auto; overscroll-behavior: contain; }
+.page-link-options button { inline-size: 100%; }
+.page-link-options button > .button-face {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-block-size: 34px;
+  padding-inline: var(--space-2);
+}
+.page-link-options button[data-active] > .button-face { background: var(--hover); }
+.page-link-options button svg { flex: none; color: var(--muted); }
+.page-link-options .button-face > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.page-link-empty { display: block; padding: var(--space-2); color: var(--muted); }
+.page-link-picker :is(button,input):focus-visible { background-color: var(--focus-fill); }

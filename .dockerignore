@@ -1,0 +1,14 @@
+*
+!package*.json
+!src
+!src/**
+!server
+!server/**
+!shared
+!shared/**
+!public
+!public/**
+!index.html
+!tsconfig.json
+!capacitor.config.ts
+!vite.config.ts

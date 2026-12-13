@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_empty">No text to save.</string>
+    <string name="capture_failed">Couldn’t open the shared content.</string>
+    <string name="capture_saved">Saved to “%1$s”.</string>
+    <string name="update_available">Notes update available</string>
+    <string name="update_version">You can install version %1$s.</string>
+    <string name="update_later">Later</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_download_failed">Couldn’t download the update</string>
+    <string name="update_install_failed">Couldn’t open the Android installer.</string>
+    <string name="app_close">Close</string>
+    <string name="app_retry">Try again</string>
+    <string name="notebook_invalid_file">Invalid notebook file.</string>
+    <string name="notebook_save_failed">Couldn’t save the notebook file.</string>
+    <string name="preview_unavailable">Preview unavailable.</string>
+    <string name="browser_unavailable">No browser found.</string>
+    <string name="link_invalid">Invalid URL.</string>
+    <string name="shortcut_new">New note</string>
+    <string name="shortcut_task">New task</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_today">Today’s note</string>
+</resources>

@@ -1,0 +1,163 @@
+@import '@milkdown/crepe/theme/common/prosemirror.css';
+@import '@milkdown/crepe/theme/common/reset.css';
+@import '@milkdown/crepe/theme/common/link-tooltip.css';
+@import '@milkdown/crepe/theme/common/list-item.css';
+@import '@milkdown/crepe/theme/common/placeholder.css';
+@import '@milkdown/crepe/theme/classic-dark.css';
+
+/* Rhythm is scoped to the reading surface, with a 1.65 body line height.
+   The 4px scale groups related lines, separates blocks and marks sections. */
+.paper .milkdown .ProseMirror {
+  --prose-row: var(--space-1);
+  --prose-indent: 2rem;
+  --prose-related: var(--space-2);
+  --prose-text: var(--space-3);
+  --prose-block: var(--space-4);
+  --prose-feature: var(--space-5);
+  --prose-break: 1.5rem;
+  --prose-h1: 2.5rem;
+  --prose-h2: 2rem;
+  --prose-h3: 1.5rem;
+  --prose-minor: 1.25rem;
+  --prose-leading: 1.65;
+  --prose-line: calc(1rem * var(--prose-leading));
+  --heading-leading: 1.24;
+  --divider-inset: 6px;
+  min-height: 55vh;
+  padding: var(--prose-start, var(--space-5)) 0 0;
+  font: 1rem / var(--prose-leading) var(--note-font);
+  caret-color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* The editor owns the entire gap from the title or the last subnote. */
+.child-links + .child-layout-body { --prose-start: 2rem; }
+.paper:has(> .backlinks) .milkdown .ProseMirror {
+  min-height: 0;
+  padding-block-end: var(--prose-text);
+}
+
+/* Inset text gets a smaller scale, once, regardless of nesting depth.
+   Columns and expanded sections keep normal reading rhythm. */
+.paper .milkdown .ProseMirror :is(.callout-content, blockquote, li [data-content-dom], .simple-table td, .simple-table th) > * {
+  --prose-text: var(--space-2);
+  --prose-block: var(--space-3);
+  --prose-feature: var(--space-4);
+  --prose-break: 1.25rem;
+  --prose-h1: 1.75rem;
+  --prose-h2: 1.5rem;
+  --prose-h3: 1.25rem;
+  --prose-minor: 1rem;
+}
+
+/* Only the incoming block owns a margin. Keep pair selectors at equal
+   specificity, from ordinary text to larger boundaries, then exceptions.
+   Apply to content containers only, never to the tools or layout tracks. */
+.paper .milkdown :is(.ProseMirror, .ProseMirror :where(
+  .toggle-content, .callout-content, .note-column, blockquote, li [data-content-dom], .simple-table td, .simple-table th
+)) {
+  & > * { margin-block: var(--prose-text) 0; }
+
+  /* Introductions belong to their lists. The next paragraph starts a new thought. */
+  & > :where(p, h1, h2, h3, h4, h5, h6) + :where(ul, ol),
+  & > :where(h1, h2, h3, h4, h5, h6) + :where(p),
+  & > :where(.note-file-block) + :where(.note-file-block),
+  & > :where(p:has(> a[data-bookmark])) + :where(p:has(> a[data-bookmark])) {
+    margin-block-start: var(--prose-related);
+  }
+  & > :where(ul, ol, .toggle-section[data-collapsed="false"]) + *,
+  & > :where(blockquote, .note-callout),
+  & > :where(blockquote, .note-callout) + * {
+    margin-block-start: var(--prose-block);
+  }
+  & > :where(.simple-table, .note-columns, .note-image-block, .note-gallery-block, .linked-database),
+  & > :where(.simple-table, .note-columns, .note-image-block, .note-gallery-block, .linked-database) + * {
+    margin-block-start: var(--prose-feature);
+  }
+
+  & > :where(h1, [data-heading="1"]) { margin-block-start: var(--prose-h1); }
+  & > :where(h2, [data-heading="2"]) { margin-block-start: var(--prose-h2); }
+  & > :where(h3, [data-heading="3"]) { margin-block-start: var(--prose-h3); }
+  & > :where(h4, h5, h6, [data-heading="4"], [data-heading="5"], [data-heading="6"]) {
+    margin-block-start: var(--prose-minor);
+  }
+
+  /* A folded section ends at its heading. An open toggle ends at its body. */
+  & > :where(h1, h2, h3, h4, h5, h6, .section-folded, [data-heading][data-collapsed="true"])
+    + :where(h1, h2, h3, h4, h5, h6, [data-heading]) {
+    margin-block-start: var(--prose-text);
+  }
+  & > :where(.toggle-section) + :where(.toggle-section) {
+    margin-block-start: var(--prose-block);
+  }
+  & > :where(.toggle-section[data-collapsed="true"]) + :where(.toggle-section) {
+    margin-block-start: var(--prose-text);
+  }
+
+  /* Measure to the visible rule, keeping the invisible click area on both sides. */
+  & > :where(hr), & > :where(hr:not(.section-folded)) + * {
+    margin-block-start: calc(var(--prose-break) - var(--divider-inset));
+  }
+
+  & > :where(.ProseMirror-widget, :nth-child(1 of :not([hidden], .section-folded, .ProseMirror-widget))) {
+    margin-block-start: 0;
+  }
+}
+
+.paper .milkdown .ProseMirror p { max-inline-size: 74ch; padding: 0; line-height: var(--prose-leading); }
+.paper .milkdown .ProseMirror pre { margin: 0; }
+.paper .milkdown .ProseMirror hr { padding-block: var(--divider-inset); height: calc(1px + 2 * var(--divider-inset)); }
+.paper .milkdown .ProseMirror blockquote { padding-inline: var(--prose-feature) 0; }
+.paper .milkdown .ProseMirror blockquote::before { width: 3px; background: var(--border-strong); }
+
+.paper .milkdown .ProseMirror :is(h1, [data-heading="1"]) { --heading-size: clamp(26px, 6vw, 32px); }
+.paper .milkdown .ProseMirror :is(h2, [data-heading="2"]) { --heading-size: clamp(22px, 5vw, 27px); }
+.paper .milkdown .ProseMirror :is(h3, [data-heading="3"]) { --heading-size: clamp(19px, 4vw, 22px); }
+.paper .milkdown .ProseMirror :is(h4, [data-heading="4"]) { --heading-size: 18px; }
+.paper .milkdown .ProseMirror :is(h5, h6, [data-heading="5"], [data-heading="6"]) { --heading-size: 16px; }
+.paper .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  padding-block: 0;
+  letter-spacing: -.032em;
+  font-size: var(--heading-size);
+  line-height: var(--heading-leading);
+  font-weight: 640;
+  text-wrap: balance;
+}
+.paper .milkdown .ProseMirror h1 { max-inline-size: 25ch; }
+.paper .milkdown .ProseMirror h2 { max-inline-size: 30ch; }
+.paper .milkdown .ProseMirror h3 { max-inline-size: 35ch; }
+.paper .milkdown .ProseMirror h4 { max-inline-size: 40ch; }
+.paper .milkdown .ProseMirror h5 { max-inline-size: 45ch; }
+.paper .milkdown .ProseMirror h6 { max-inline-size: 50ch; }
+
+.paper .milkdown .ProseMirror :is(ul, ol) { padding: 0; }
+.paper .milkdown .ProseMirror .milkdown-list-item-block:not(.completed-hidden) ~ .milkdown-list-item-block,
+.paper .milkdown .ProseMirror li [data-content-dom] > p + :is(ul, ol) {
+  margin-block-start: var(--prose-row);
+}
+.paper .milkdown .ProseMirror li.list-item { gap: var(--space-2); }
+.paper .milkdown .ProseMirror li .label-wrapper { width: calc(var(--prose-indent) - var(--space-2)); }
+.paper .milkdown .ProseMirror li .label-wrapper,
+.paper .milkdown .ProseMirror li .label-wrapper .label { height: 1lh; }
+.paper .milkdown .ProseMirror li .label-wrapper .label { padding: 2px 0; }
+
+/* Centre the arrow on the first line even when a title wraps. */
+.paper .milkdown .ProseMirror .toggle-section {
+  --toggle-line: 1lh;
+  --toggle-target: 40px;
+  position: relative;
+  padding-inline-start: var(--prose-indent);
+}
+.paper .milkdown .ProseMirror .toggle-section[data-heading] {
+  --toggle-line: calc(var(--heading-size) * var(--heading-leading));
+}
+.paper .milkdown .ProseMirror .toggle-content > :first-child { min-height: 1.2em; }
+.paper .milkdown .ProseMirror .toggle-button {
+  position: absolute;
+  inset-inline-start: -6px;
+  top: calc((var(--toggle-line) - var(--toggle-target)) / 2);
+  width: 38px;
+  height: var(--toggle-target);
+  color: var(--muted);
+}
+.paper .milkdown .ProseMirror .toggle-button .button-face { min-height: var(--toggle-target); }

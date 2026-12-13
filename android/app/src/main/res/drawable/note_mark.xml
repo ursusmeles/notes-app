@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.061753" android:scaleY="0.061753"
+        android:translateX="24.7908367" android:translateY="14.2310757">
+        <path android:strokeColor="@color/notes_paper" android:strokeWidth="37"
+            android:pathData="M 176.5 254 A 91.5 91.5 0 0 1 268 162.5 H 812.5 A 91.5 91.5 0 0 1 904 254 V 949.5 A 91.5 91.5 0 0 1 812.5 1041 H 800" />
+        <path android:fillColor="@color/notes_paper"
+            android:pathData="M 186 228 H 728 A 110 110 0 0 1 838 338 V 1034 A 110 110 0 0 1 728 1144 H 186 A 110 110 0 0 1 76 1034 V 1013.47 H 134.66 A 58.75 58.75 0 1 0 134.66 939.97 H 76 V 868.04 H 134.66 A 58.75 58.75 0 1 0 134.66 794.54 H 76 V 722.61 H 134.66 A 58.75 58.75 0 1 0 134.66 649.11 H 76 V 577.18 H 134.66 A 58.75 58.75 0 1 0 134.66 503.68 H 76 V 431.75 H 134.66 A 58.75 58.75 0 1 0 134.66 358.25 H 76 V 338 A 110 110 0 0 1 186 228 Z" />
+        <group android:translateY="395">
+            <path android:fillColor="@color/notes_paper"
+                android:pathData="M 46.25 -22.25 H 142.1 A 44.25 44.25 0 1 1 142.1 22.25 H 46.25 A 22.25 22.25 0 0 1 46.25 -22.25 Z" />
+        </group>
+        <group android:translateY="540.43">
+            <path android:fillColor="@color/notes_paper"
+                android:pathData="M 46.25 -22.25 H 142.1 A 44.25 44.25 0 1 1 142.1 22.25 H 46.25 A 22.25 22.25 0 0 1 46.25 -22.25 Z" />
+        </group>
+        <group android:translateY="685.86">
+            <path android:fillColor="@color/notes_paper"
+                android:pathData="M 46.25 -22.25 H 142.1 A 44.25 44.25 0 1 1 142.1 22.25 H 46.25 A 22.25 22.25 0 0 1 46.25 -22.25 Z" />
+        </group>
+        <group android:translateY="831.29">
+            <path android:fillColor="@color/notes_paper"
+                android:pathData="M 46.25 -22.25 H 142.1 A 44.25 44.25 0 1 1 142.1 22.25 H 46.25 A 22.25 22.25 0 0 1 46.25 -22.25 Z" />
+        </group>
+        <group android:translateY="976.72">
+            <path android:fillColor="@color/notes_paper"
+                android:pathData="M 46.25 -22.25 H 142.1 A 44.25 44.25 0 1 1 142.1 22.25 H 46.25 A 22.25 22.25 0 0 1 46.25 -22.25 Z" />
+        </group>
+    </group>
+</vector>

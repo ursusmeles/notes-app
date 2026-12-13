@@ -1,0 +1,19 @@
+services:
+  notes:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18765:8787"
+    volumes:
+      - notes-data:/data
+    environment:
+      UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  notes-data:

@@ -1,0 +1,94 @@
+.daily-screen { --press-scale: var(--press-surface); }
+.daily-title, .daily-calendar header { display: flex; align-items: center; gap: var(--space-1); }
+.daily-title { margin-block-end: var(--space-5); }
+.daily-title h1 {
+  margin: 0 auto 0 0;
+  font-size: clamp(24px, 4vw, 32px);
+  letter-spacing: -.045em;
+  line-height: 1.15;
+}
+.daily-today, .daily-reset { min-block-size: var(--tap); font-size: 13px; font-weight: 500; }
+.daily-today { margin-inline-end: var(--space-2); }
+.daily-today .button-face, .daily-reset .button-face {
+  min-block-size: 32px;
+  padding-inline: var(--space-2);
+  gap: var(--space-1);
+  color: var(--text-subtle);
+}
+.daily-today:not(:hover,:focus-visible) .button-face { background: var(--surface-raised); }
+.daily-switch {
+  --inset: 3px;
+  display: flex;
+  padding: var(--inset);
+  border-radius: calc(var(--radius) + var(--inset));
+  background: var(--surface);
+}
+.daily-switch button { width: 36px; color: var(--muted); }
+.daily-switch .button-face { min-block-size: 30px; }
+.daily-switch [aria-pressed=true] .button-face { background: var(--selected); color: var(--text); box-shadow: var(--shadow-low); }
+.daily-month + .daily-month { margin-block-start: var(--space-5); }
+.daily-screen h2 {
+  margin: 0 auto 0 0;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: -.02em;
+  line-height: 2;
+  color: var(--muted);
+}
+.daily-screen h2::first-letter { text-transform: uppercase; }
+.daily-empty { font-size: 14px; color: var(--muted); }
+.daily-row { display: block; width: 100%; text-align: start; }
+.daily-row > .button-face {
+  min-height: 58px;
+  padding: var(--space-2);
+  gap: var(--space-3);
+}
+.daily-row time {
+  display: grid;
+  justify-items: center;
+  font: 11px/1.35 var(--sans);
+  color: var(--quiet);
+  flex: none;
+  width: 32px;
+}
+.daily-row time b { font: 550 16px/1.25 var(--mono); color: var(--text-subtle); }
+.daily-row small { font-size: 12px; }
+.daily-row[aria-current] :is(time, b, small) { color: var(--accent-text); }
+.daily-row svg { color: var(--quiet); flex: none; }
+.daily-text { display: grid; flex: 1; min-inline-size: 0; gap: 2px; }
+.daily-text > *, .daily-cell-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.daily-text strong { font-size: 15px; font-weight: 530; }
+.daily-text span { color: var(--muted); font-size: 13px; }
+.daily-calendar header { margin-block-end: var(--space-2); }
+.daily-grid {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: var(--space-1);
+}
+.daily-weekday { text-align: center; padding-block-end: var(--space-2); color: var(--quiet); font-size: 12px; }
+.daily-cell { min-width: 0; --press-scale: .94; }
+.daily-cell .button-face {
+  position: relative;
+  min-height: clamp(50px, 9.5vw, 80px);
+  padding: var(--space-1);
+  padding-block-end: 20px;
+  color: var(--text);
+  background: var(--surface-raised);
+  font: 500 14px var(--mono);
+  border-radius: var(--radius-lg);
+}
+.daily-cell:disabled { opacity: 1; }
+.daily-cell:disabled .button-face { background: transparent; color: var(--quiet); }
+.daily-cell:not(:disabled):hover .button-face { background: var(--hover); }
+.daily-cell[aria-current] .button-face { background: var(--accent-surface); color: var(--accent-text); }
+.daily-cell :is(.daily-cell-title, svg) { position: absolute; top: calc(50% + var(--space-1)); }
+.daily-cell-title { max-inline-size: calc(100% - var(--space-2)); color: var(--muted); font: 12px var(--sans); }
+@media (max-width: 720px) {
+  .daily-cell-title { width: 4px; height: 4px; font-size: 0; border-radius: 50%; background: currentColor; }
+  .daily-cell .button-face { border-radius: var(--radius); padding-block-end: var(--space-3); }
+  .daily-row > .button-face { padding-inline: 0 var(--space-1); gap: var(--space-2); }
+}
+@media (pointer: coarse) {
+  .daily-switch button { width: 42px; }
+  .daily-switch .button-face { min-block-size: 36px; }
+}

@@ -1,0 +1,94 @@
+/* One transient menu for view controls, on both large and small screens. */
+.db-dialog.db-command-menu {
+  --dialog-inset: var(--menu-inset);
+  inline-size: min(94vw, 260px);
+  border-radius: var(--menu-radius);
+  padding: var(--menu-inset);
+}
+.db-dialog.db-command-menu[data-anchored=true] {
+  left: clamp(8px, var(--popup-x), calc(100vw - 268px));
+  top: clamp(8px, var(--popup-y), calc(100dvh - 320px));
+}
+.db-command-menu .db-dialog-header { border: 0; min-height: 32px; padding: 0 0 0 var(--space-2); }
+.db-command-menu .db-dialog-header h2 {
+  font: 520 12px var(--sans); color: var(--muted); text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+}
+.db-command-menu > button { display: block; width: 100%; font: 490 13px var(--sans); text-align: start; }
+.db-command-menu > button .button-face {
+  justify-content: flex-start; min-height: 35px; padding-inline: var(--space-2); gap: var(--space-3);
+}
+.db-command-menu button:not(.db-danger) svg { color: var(--muted); }
+.db-command-menu small { margin-inline-start: auto; font: 12px var(--mono); color: var(--accent-text); }
+.db-layout-options { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-1); }
+.db-layout-options .button-face {
+  gap: var(--space-2); flex-direction:column; min-height:64px; color:var(--muted); font: 510 12px var(--sans);
+  box-shadow:inset 0 0 0 1px var(--border);
+  transition:background var(--motion-fast),color var(--motion-fast),transform var(--motion-fast) var(--ease-circ-out);
+}
+.db-layout-options button[aria-pressed=true] .button-face {
+  color:var(--text); box-shadow:inset 0 0 0 1px var(--border-strong); background:var(--selected);
+}
+.db-layout-options button[aria-pressed=true] svg { color:var(--accent-text); }
+.db-form:has(> .db-layout-options) { gap:var(--space-4); }
+.db-form:has(> .db-layout-options) label { gap:var(--space-2); font-weight:500; }
+.db-view-settings-tabs { padding:var(--space-2) var(--dialog-inset); }
+.db-view-settings-tabs .db-tab { flex:1; max-width:unset; }
+@media (pointer: coarse), (max-width: 719px) {
+  /* Anchor the tabs to the available sheet area as the panel below changes height. */
+  .db-dialog:has(> .db-view-settings-tabs) {
+    margin-block-start: max(var(--safe-top), (100dvh - var(--dialog-limit)) / 2);
+  }
+}
+.db-property-menu .button-face { min-height:38px; }
+.db-property-menu .button-face small { color:var(--quiet); font-size:12px; }
+.db-tools .db-square[data-active=true]:not([aria-expanded=true]) .button-face { background:transparent; color:var(--accent-text); }
+.db-toolbar .db-tab:not([aria-pressed=true]) .button-face { transition:background var(--motion-fast),color var(--motion-fast); }
+.db-toolbar .db-tab:hover .button-face { color:var(--text); }
+
+.db-batch {
+  display:flex; align-items:center; gap:2px; position:sticky; top:calc(var(--nav-height) + var(--safe-top));
+  z-index:3; padding-block:var(--space-1); background:var(--background); min-width:0; overflow-x:auto;
+}
+.db-batch output { flex:1; min-inline-size:max-content; padding-inline:var(--space-1); color:var(--text-subtle); font:12px var(--mono); }
+.database-view[data-selecting] [data-db-entry] { cursor:pointer; user-select:none; }
+.database-view[data-selecting] [data-db-entry] * { pointer-events:none; }
+.database-view[data-selecting] [data-db-entry][data-picked] {
+  background:var(--accent-surface);
+  box-shadow:inset 3px 0 var(--accent-text);
+}
+.database-view[data-selecting] :is(.db-list-row,.db-card) { border-radius:var(--radius); }
+@media (max-width:680px) {
+  .db-dialog.db-command-menu[data-anchored=true] {
+    inset:auto 0 0; margin:auto; inline-size:100%; max-height:80dvh;
+    padding:var(--space-2) var(--space-2) calc(var(--safe-bottom) + var(--space-2));
+    border-radius:var(--panel-radius) var(--panel-radius) 0 0;
+  }
+  .db-command-menu > button .button-face { min-height:var(--tap); font-size:14px; }
+  .db-batch button { min-width:36px; }
+  .db-batch button .button-face { min-height:var(--tap); }
+  .db-layout-options .button-face { min-height:60px; }
+  .database-view[data-embedded] .db-table { --db-value-inset:var(--space-1); }
+  .database-view[data-embedded] .db-column-heading:not([data-icon-only]) {
+    gap:var(--space-1); padding-inline:var(--space-1) var(--space-2);
+  }
+}
+
+.paper .milkdown .ProseMirror .linked-database { white-space:normal; min-width:0; font:14px/1.45 var(--sans); cursor:default; }
+.database-view[data-embedded] { margin:0; font:inherit; }
+.db-embedded-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); min-height:34px; }
+.db-embedded-head .db-source { min-width:0; color:var(--text-subtle); font:600 14px var(--sans); }
+.db-source .button-face { justify-content:flex-start; min-height:32px; gap:var(--space-1); text-align:start; }
+.db-source svg { color:var(--quiet); flex:none; }
+.db-embedded-head .db-source:hover .button-face { background:transparent; color:var(--text); }
+.database-view[data-embedded] .db-scroll { padding-bottom:0; }
+.database-view[data-embedded] :is(.db-lane-add, .db-summary-toggle) { display:none; }
+.database-view[data-readonly] :is(.db-card-status, .db-drag-handle, .db-resize, .db-cell-aux:not([data-note-open-id]), .db-table-message > button) { display:none; }
+.database-view[data-readonly] .db-timeline-day { cursor:default; }
+.linked-database-unavailable { display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:13px; }
+@media (hover:hover) {
+  .db-embedded-head :is(.db-tools,.db-source svg) { transition:opacity var(--motion-fast); }
+  .linked-database:not(:hover,:focus-within) .db-embedded-head :is(.db-tools,.db-source svg) { opacity:0; }
+}
+.db-source-option .button-face { display:flex; justify-content:flex-start; gap:var(--space-2); min-height:40px; padding-inline:var(--space-2); }
+.db-source-option .button-face span { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-align:start; }
+.db-source-option small { color:var(--muted); font-size:12px; }
