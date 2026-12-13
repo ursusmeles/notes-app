@@ -33,7 +33,7 @@ function existingWebInstall() {
   } catch { return false; }
 }
 
-let preference: LanguagePreference = savedPreference() ?? (existingWebInstall() ? 'pl' : 'system');
+let preference: LanguagePreference = savedPreference() ?? (import.meta.env.MODE === 'demo' ? 'en' : existingWebInstall() ? 'pl' : 'system');
 let language = resolveLanguage();
 let revision = 0;
 let nativeWrite = Promise.resolve();

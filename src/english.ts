@@ -1,4 +1,13 @@
 export const english: Readonly<Record<string, string>> = {
+  "Zresetuj": "Reset",
+  "Demo · Zapisano lokalnie": "Demo · Saved locally",
+  "Przykładowy notes": "Sample notebook",
+  "Przywróć przykładowy notes": "Reset sample notebook",
+  "Przywrócić przykładowy notes?": "Reset sample notebook?",
+  "Twoje zmiany w tym notesie zostaną usunięte ze wszystkich kart tej przeglądarki.": "This will remove your changes to the sample notebook in every tab of this browser.",
+  "Zmiany są zapisywane tylko w tej przeglądarce. Wyeksportuj kopię przed wyczyszczeniem danych witryny.": "Edits stay in this browser. Export a copy before clearing site data.",
+  "Nie udało się wykonać tej czynności. Spróbuj ponownie.": "Couldn’t complete this action. Try again.",
+  "Nie udało się otworzyć przykładowego notesu. Włącz pamięć witryny i odśwież stronę.": "Couldn’t open the sample notebook. Allow site storage and reload this page.",
   " (kopia odzyskana)": " (recovered copy)",
   "Zachowano obie wersje.": "Both versions were saved.",
   "Przywrócono jako kopię.": "Recovered as a copy.",

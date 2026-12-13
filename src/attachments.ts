@@ -19,6 +19,17 @@ function openFiles() {
   });
 }
 
+export async function discardSampleFiles(id: string) {
+  if (!id.startsWith('demo-')) throw new Error('Expected a demo notebook');
+  const db = await openFiles();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('files', 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    tx.objectStore('files').delete(IDBKeyRange.bound([id], [id, []]));
+  });
+}
+
 async function attachmentRecord(notebook: string, id: string) {
   const db = await openFiles();
   return await new Promise<StoredFile | undefined>((resolve, reject) => {

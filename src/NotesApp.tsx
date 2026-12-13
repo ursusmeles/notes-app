@@ -1,3 +1,4 @@
+import type { Demo } from './demo/Demo';
 import { withInlineAttachments } from './mediaFiles';
 import type { NoteMatch } from './noteReferences';
 import { CalendarDays, ListChecks, MoveRight } from 'lucide-react';
@@ -81,10 +82,12 @@ function readNoteIds(storageKey: string) {
   } catch { return []; }
 }
 
-export function NotesApp() {
-  const [registry, setRegistry] = useState(readRegistry);
+export function NotesApp({ demo }: { demo?: Demo }) {
+  const [registry, setRegistry] = useState(() => demo
+    ? { activeId: demo.notebook.id, notebooks: [demo.notebook] } : readRegistry());
   const [pickerOpen, setPickerOpen] = useState(false);
   useEffect(() => {
+    if (demo) return;
     const refresh = () => setRegistry(readRegistry());
     const changed = (event: StorageEvent) => { if (event.key === registryKey) refresh(); };
     window.addEventListener(registryKey, refresh);
@@ -93,13 +96,14 @@ export function NotesApp() {
       window.removeEventListener(registryKey, refresh);
       window.removeEventListener('storage', changed);
     };
-  }, []);
+  }, [demo]);
   const notebook = registry.notebooks.find(n => n.id === registry.activeId);
-  return <NotebookScreen key={notebook?.id ?? 'empty'} notebook={notebook} registry={registry}
+  return <NotebookScreen demo={demo} key={notebook?.id ?? 'empty'} notebook={notebook} registry={registry}
     pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />;
 }
 
-function NotebookScreen({ notebook, registry, pickerOpen, setPickerOpen }: {
+function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }: {
+  demo?: Demo;
   notebook?: Notebook; registry: ReturnType<typeof readRegistry>; pickerOpen: boolean; setPickerOpen: (open: boolean) => void;
 }) {
   const notebookId = notebook?.id ?? 'empty';
@@ -129,7 +133,7 @@ function NotebookScreen({ notebook, registry, pickerOpen, setPickerOpen }: {
   const [selection, setSelection] = useState<Selection>(null);
   const [librarySection, setLibrarySection] = useState<LibrarySection>('archive');
   const [templatePicker, setTemplatePicker] = useState<{ parentId: string | null; values: Values }>();
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(desktop || !demo);
   const [drawerReady, setDrawerReady] = useState(false);
   const [desktopEditingId, setDesktopEditingId] = useState<string>();
   const [context, setContext] = useState<NoteMenuTarget | null>(null);
@@ -357,6 +361,7 @@ function NotebookScreen({ notebook, registry, pickerOpen, setPickerOpen }: {
         captured.clear();
       }
       setNotes(entries);
+      if (demo && !entries.length) setDrawerOpen(true);
       const byId = new Map(entries.map(note => [note.id, note]));
       const oldJournals = options.daily && entries.some(n=>legacyJournal(n.id))
         ? dailyNavigation(partitionNotes(templateLibrary(entries).regularNotes).visibleNotes,true).journals : undefined;
@@ -993,12 +998,12 @@ function NotebookScreen({ notebook, registry, pickerOpen, setPickerOpen }: {
     <footer className="archive-divider">
       {notebook && <SearchTrigger disabled={notes === null} onClick={showSearch} />}
       <div className="notebook-row">
-        <Button className="note-row" aria-haspopup="dialog" aria-label={notebook ? t("Zmień notes — ") + notebook.name : t("Otwórz listę notesów")}
+        <Button className="note-row" aria-haspopup="dialog" aria-label={demo ? t("Demo · Zapisano lokalnie") : notebook ? t("Zmień notes — ") + notebook.name : t("Otwórz listę notesów")}
           onClick={() => fromSidebar(() => setPickerOpen(true))}>
-          <BookOpen size={16} aria-hidden="true" /><span className="note-row-title">{notebook?.name ?? t("Notesy")}</span>
+          <BookOpen size={16} aria-hidden="true" /><span className="note-row-title">{demo ? t("Demo · Zapisano lokalnie") : notebook?.name ?? t("Notesy")}</span>
           <ChevronsUpDown size={15} aria-hidden="true" />
         </Button>
-        {notebook && <Button className="icon-button notebook-sync" aria-busy={syncing} data-error={syncError || undefined}
+        {!demo && notebook && <Button className="icon-button notebook-sync" aria-busy={syncing} data-error={syncError || undefined}
           title={syncMessage || (config ? t("Synchronizuj notes") : t("Połącz notes z serwerem"))}
           aria-label={config ? t("Synchronizuj notes") : t("Połącz notes z serwerem")}
           onClick={() => void tapSync()}>
@@ -1184,9 +1189,9 @@ function NotebookScreen({ notebook, registry, pickerOpen, setPickerOpen }: {
       <NoteSearch commandMode={commandsOpen} quick={quickSwitch} commands={commands} restore={returnSearch} index={index} archiveIds={archiveIds} open={searchOpen} session={searchSession} notes={searchable.length ? searchable : emptyNotes} draft={searchDraft}
         recentIds={recentIds} onOpen={openSearchResult} onClose={() => setSearchOpen(false)} />
       {desktop && context && <NoteContextMenu target={context} actions={noteActions(context.note)} onClose={() => setContext(null)} />}
-      {pickerOpen && drawerReady && <NotebookPicker notebooks={registry.notebooks} activeId={registry.activeId}
+      {pickerOpen && drawerReady && (demo ? <demo.Options close={() => setPickerOpen(false)} /> : <NotebookPicker notebooks={registry.notebooks} activeId={registry.activeId}
         server={preferredConnection(registry)?.server} recoverable={recoverableNotebooks(registry)}
-        syncStatus={syncMessage} syncError={syncError && !syncing} onClose={() => setPickerOpen(false)} />}
+        syncStatus={syncMessage} syncError={syncError && !syncing} onClose={() => setPickerOpen(false)} />)}
       {templatePicker && <TemplatePicker {...templateActions} onClose={() => setTemplatePicker(undefined)} onUse={template => {
         setTemplatePicker(undefined);
         createNote(templatePicker.parentId, templatePicker.values, template);

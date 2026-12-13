@@ -84,6 +84,14 @@ export function ensureLibrary(id: string, key: string, parse: (data: unknown) =>
   return task;
 }
 
+export async function discardSample(id: string) {
+  if (!id.startsWith('demo-')) throw new Error('Expected a demo notebook');
+  await write(await open(), tx => {
+    for (const name of stores) tx.objectStore(name).delete(name === 'checkpoints' ? id : range(id));
+    initialized.delete(id);
+  });
+}
+
 export async function records(id: string, ids?: string[], headers = false): Promise<Note[]> {
   const name = headers ? 'headers' : 'notes';
   const store = (await open()).transaction(name).objectStore(name);

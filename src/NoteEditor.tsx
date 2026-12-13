@@ -812,7 +812,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
                     <FileText size={16}/>{t("Zwykły tekst")}
                   </Button>
                 </div>}
-                {onArchive && <Button onClick={() => runNoteAction(() => setShareOpen(true))}>
+                {import.meta.env.MODE !== 'demo' && onArchive && <Button onClick={() => runNoteAction(() => setShareOpen(true))}>
                   <Share2 size={17}/>{t("Udostępnij...")}
                 </Button>}
               </div>

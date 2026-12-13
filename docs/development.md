@@ -20,6 +20,12 @@ node server/notes.mjs
 
 The server defaults to `http://127.0.0.1:8787` and stores data in `./data`. Use a separate browser profile for test data. Pairing requires an [HTTPS origin](self-hosting.md). For web sync, serve the frontend and API on the same HTTPS origin. Android accepts a server address in the notebook picker.
 
+## Editable demo
+
+Run `npm run build:demo` then `node scripts/serve-demo.mjs` and open <http://127.0.0.1:4174>. Run `npm run test:demo` after building to exercise the sample notebook in Chromium. Set `NOTES_CHROME` to an installed Chromium executable if needed.
+
+Serve `dist-demo/` at the root of its own HTTPS origin. The demo has no sync API. It creates a local copy of the [sample notebook](../src/demo/sample.ts) on the first visit. Later deployments leave edits intact. **Demo · Saved locally** in the sidebar opens export and reset. Reset replaces this browser’s demo copy after confirmation.
+
 ## Choose checks
 
 | Command | Coverage |

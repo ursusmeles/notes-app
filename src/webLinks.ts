@@ -93,6 +93,8 @@ async function retrieveMetadata(url: URL): Promise<Metadata | null> {
 }
 
 export function linkMetadata(url: URL) {
+  // A local demo must not send pasted URLs or hostnames to preview services.
+  if (import.meta.env.MODE === 'demo') return Promise.resolve(null);
   let request = metadataRequests.get(url.href);
   if (!request) {
     request = retrieveMetadata(url).finally(() => metadataRequests.delete(url.href));

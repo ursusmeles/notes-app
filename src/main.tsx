@@ -7,7 +7,8 @@ import 'open-props/easings';
 import { checkAndroidUpdate } from './androidUpdates';
 import { NotesApp } from './NotesApp';
 import { shareRoute } from './noteSharing';
-import { initializeLanguage, useLanguage } from './language';
+import type { Demo } from './demo/Demo';
+import { initializeLanguage, useLanguage, t } from './language';
 import { initializeTheme } from './theme';
 import './tokens.css';
 import './styles.css';
@@ -19,16 +20,27 @@ initializeTheme();
 const root = createRoot(document.getElementById('root')!);
 const shareCode = shareRoute.exec(location.pathname)?.[1];
 const SharedNoteScreen = lazy(() => import('./SharedNoteScreen'));
-function App() {
+function App({demo}: {demo?: Demo}) {
   useLanguage();
-  if (shareCode && !Capacitor.isNativePlatform()) {
+  if (!demo && shareCode && !Capacitor.isNativePlatform()) {
     return <Suspense fallback={null}><SharedNoteScreen code={shareCode} /></Suspense>;
   }
-  return <NotesApp />;
+  return <NotesApp demo={demo} />;
 }
 
-void initializeLanguage().then(() => {
-  root.render(<App />);
+void initializeLanguage().then(async () => {
+  let demo: Demo | undefined;
+  if (import.meta.env.MODE === 'demo') {
+    try {
+      demo = await (await import('./demo/Demo')).openDemo();
+    } catch {
+      root.render(<main className="paper" role="alert">
+        {t("Nie udało się otworzyć przykładowego notesu. Włącz pamięć witryny i odśwież stronę.")}
+      </main>);
+      return;
+    }
+  }
+  root.render(<App demo={demo} />);
   if (Capacitor.getPlatform() === 'android') {
     checkAndroidUpdate();
     window.addEventListener('online', checkAndroidUpdate);

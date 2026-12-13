@@ -197,7 +197,7 @@ export function CoverDialog({ current, connection, onClose, onSave }: {
       <div className="cover-sources" role="group" aria-label={t("Źródło okładki")}>
         <Button className="db-action" aria-pressed={tab === 'gallery'} disabled={saving || uploading} onClick={() => switchTab('gallery')}>{t("Ilustracje")}</Button>
         <Button className="db-action" aria-pressed={tab === 'upload'} disabled={saving || uploading} onClick={() => switchTab('upload')}>{t("Plik")}</Button>
-        <Button className="db-action" aria-pressed={tab === 'unsplash'} disabled={saving || uploading} onClick={() => switchTab('unsplash')}>Unsplash</Button>
+        {import.meta.env.MODE !== 'demo' && <Button className="db-action" aria-pressed={tab === 'unsplash'} disabled={saving || uploading} onClick={() => switchTab('unsplash')}>Unsplash</Button>}
       </div>
       {tab === 'gallery' ? <ul className="cover-results cover-illustrations" aria-label={t("Ilustracje")}>
         {illustrations.map(item => <li key={item.id}>
