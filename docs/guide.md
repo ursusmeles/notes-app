@@ -50,7 +50,7 @@ Choose **Search…** in the sidebar or press Ctrl+K to see recent notes. After t
 
 - Swipe from the left edge to open the sidebar. Swipe back to close it. Swipe across the top bar to switch notes.
 - Use **Pin** to keep a note near the top. To move it, choose **Move to…** or press and hold its row. Drop it on a note to nest it, or between rows to reorder. Use the breadcrumbs above the title to return to a parent.
-- On desktop, right-click a row or press Shift+F10 for its menu. Drag in the editor margin to select several blocks, then use a handle to move them. On a phone, dismiss the keyboard and hold a block to drag it.
+- On desktop, right-click a row or press Shift+F10 for its menu. Drag the six-dot handle or the margin close to the text to move a block. Start farther left and sweep up or down to select several blocks. Drag beside a selected block to move the selection. On a phone, dismiss the keyboard and hold a block to drag it.
 - Swipe a note right for **Archive**. To bring it back, open **Archive and templates** and choose **Restore**. Swipe left for **Delete**. Confirming permanently deletes the note and all its descendants.
 - To reuse a layout, create a template under **Archive and templates**. Use the arrow beside **New** to start from a template.
 

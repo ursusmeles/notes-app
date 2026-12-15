@@ -791,6 +791,62 @@ async function dockAndToggle(browser) {
   console.log('PASS toggle reversal and compact keyboard tools at 360px');
 }
 
+async function blockDrag(browser) {
+  const p = await pageFor(browser, [note(1, 'Bloki', 'A\n\nB\n\nC\n\nD')]);
+  const rows = p.locator('.ProseMirror > p');
+  const grip = p.locator('.desktop-block-grip');
+  const selected = p.locator('.desktop-selected-block');
+  const preview = p.locator('.child-layout-preview');
+  const gutter = p.locator('.desktop-block-gutter');
+  await rows.nth(3).waitFor();
+  const margin = (await gutter.boundingBox()).x + 8;
+  const rowY = async index => {
+    const box = await rows.nth(index).boundingBox();
+    return box.y + box.height * 0.75;
+  };
+  const drag = async (x, y) => {
+    await p.mouse.down();
+    await p.mouse.move(x, y, { steps: 12 });
+    await p.mouse.up();
+    await preview.waitFor({ state: 'detached' });
+  };
+
+  await rows.first().hover();
+  await grip.hover();
+  const handle = await grip.boundingBox();
+  await drag(handle.x + handle.width / 2, await rowY(2));
+  assert.equal(await selected.count(), 0, 'Dragging a grip must not sweep-select adjacent blocks');
+  assert.deepEqual(await rows.allTextContents(), ['B', 'C', 'A', 'D']);
+
+  const inner = (await rows.first().boundingBox()).x - 36;
+  await p.mouse.move(inner, await rowY(2));
+  await drag(margin, await rowY(0));
+  assert.equal(await selected.count(), 0);
+  assert.deepEqual(await rows.allTextContents(), ['B', 'A', 'C', 'D']);
+
+  await p.mouse.move(margin, await rowY(0));
+  await drag(inner, await rowY(1));
+  assert.deepEqual(await selected.allTextContents(), ['B', 'A']);
+  await p.mouse.move(margin, await rowY(1));
+  await drag(margin, await rowY(3));
+  assert.deepEqual(await rows.allTextContents(), ['C', 'D', 'B', 'A']);
+
+  await p.mouse.click(margin, await rowY(0));
+  assert.equal(await selected.count(), 0);
+  await p.mouse.click(margin, await rowY(0));
+  await drag(margin, await rowY(1));
+  assert.deepEqual(await rows.allTextContents(), ['D', 'C', 'B', 'A']);
+  await waitForStorage(p, async () => {
+    const [note] = await (await import('/src/notes.ts')).listNotes('default');
+    return note.markdown.trim() === 'D\n\nC\n\nB\n\nA';
+  });
+  await p.reload();
+  await rows.nth(3).waitFor();
+  assert.deepEqual(await rows.allTextContents(), ['D', 'C', 'B', 'A']);
+  await p.context().close();
+  console.log('PASS grip and inner margin drag, outer margin sweep, selected moves and reload');
+}
+
 async function dragLanding(browser) {
   const p=await pageFor(browser,[note(1,'Jeden'),note(2,'Dwa'),{...note(3,'Dziecko'),parentId:'1'}]);
   await p.waitForSelector('.ProseMirror');
@@ -820,6 +876,8 @@ async function dragLanding(browser) {
   await row(2).focus();
   await p.keyboard.press('Space');
   await p.waitForSelector('.drag-preview');
+  // dnd-kit attaches the keyboard listener in a timer after Space starts the drag.
+  await p.evaluate(() => new Promise(resolve => setTimeout(resolve, 0)));
   await p.keyboard.press('Escape');
   await p.waitForSelector('.drag-preview',{state:'detached'});
   assert.ok(await row(2).evaluate(e=>e===document.activeElement));
@@ -859,7 +917,7 @@ async function run(){
       const scenario=require(file);
       return [Object.defineProperty(async browser=>scenario({browser,pageFor,note,db,read,shot,saved,waitForStorage}), 'name', {value:name})];
     });
-    for(const test of [...additions,editorInput,deliberateTouch,newTitle,dragLanding,editingDurability,journey,warmIndex,dockAndToggle,concurrentEdits,mobileSearch,databaseViews,tabPositions,localSync,failureRecovery,styling,largeLibrary,filteredTasks,migrationRetry]){
+    for(const test of [...additions,editorInput,deliberateTouch,newTitle,blockDrag,dragLanding,editingDurability,journey,warmIndex,dockAndToggle,concurrentEdits,mobileSearch,databaseViews,tabPositions,localSync,failureRecovery,styling,largeLibrary,filteredTasks,migrationRetry]){
       if(process.argv[2] && !process.argv.slice(2).includes(test.name))continue;
       try { await test(browser); }
       catch(error) {

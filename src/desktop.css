@@ -46,6 +46,13 @@ html:has(.notes-layout[data-desktop]), .notes-layout[data-desktop] {
   z-index: 1;
   cursor: default;
 }
+.desktop-block-drag-zone {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: clamp(22px, 60%, 64px);
+  cursor: grab;
+}
 .desktop-block-gutter[data-selection-hover] { cursor: grab; }
 .desktop-block-grip {
   position: absolute;

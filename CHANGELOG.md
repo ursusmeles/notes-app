@@ -2,6 +2,10 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.5.5 · 15 December 2026 · Web
+
+- Drag a block by its handle or anywhere in the margin close to the text. Start farther left to select several blocks.
+
 ## 1.5.5 · 13 December 2026 · Web and Android
 
 - The cover picker includes 13 offline illustrations. Choose a scene, adjust the crop and save. Covers travel with the notebook.

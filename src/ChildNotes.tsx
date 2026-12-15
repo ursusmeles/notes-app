@@ -236,13 +236,15 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
   function startSweep(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || event.pointerType !== 'mouse' || activeId || !view) return;
     const layout = view.doc === view.editor.state.doc ? view : readChildLayoutView(view.editor);
-    const hit = verticalBlock(layout.blocks, event.clientY, true);
+    const onGrip = event.target instanceof Element && !!event.target.closest('.desktop-block-grip');
+    const hit = onGrip ? layout.blocks.find(block => block.at === hovered) : verticalBlock(layout.blocks, event.clientY, true);
     if (!hit) return;
     const selectedNode = selectedNodeAt(hit, layout.blocks);
     const source = selectedNode ?? hit;
     event.currentTarget.setPointerCapture(event.pointerId);
     sweep.current = { pointerId: event.pointerId, gutter: event.currentTarget, layout, anchor: source,
-      y: event.clientY, initialY: event.clientY, crossedBlock: false, canSweep: !selectedNode && !selectedRange(source) };
+      y: event.clientY, initialY: event.clientY, crossedBlock: false,
+      canSweep: event.target === event.currentTarget && !selectedNode && !selectedRange(source) };
     view.editor.focus();
   }
 
@@ -410,11 +412,13 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     }} onClick={event => {
       if (event.detail === 0 && hoveredBlock && !activeId) clickMargin(hoveredBlock);
     }}>
-    {hoveredBlock && gripBounds && root.current && <Button className="desktop-block-grip"
-      style={{ top: gripBounds.top - root.current.getBoundingClientRect().top }}
-      aria-label={t("Zaznacz lub przeciągnij blok")}>
-      <GripVertical size={17} aria-hidden="true" />
-    </Button>}
+    <div className="desktop-block-drag-zone">
+      {hoveredBlock && gripBounds && root.current && <Button className="desktop-block-grip"
+        style={{ top: gripBounds.top - root.current.getBoundingClientRect().top }}
+        aria-label={t("Zaznacz lub przeciągnij blok")}>
+        <GripVertical size={17} aria-hidden="true" />
+      </Button>}
+    </div>
   </div>;
   return <DndContext sensors={sensors} collisionDetection={collision}
     accessibility={{ screenReaderInstructions: {
