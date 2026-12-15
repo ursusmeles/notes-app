@@ -791,6 +791,27 @@ async function dockAndToggle(browser) {
   console.log('PASS toggle reversal and compact keyboard tools at 360px');
 }
 
+async function checklistGrip(browser) {
+  const text = ':::checklist{hide=true}\n- [ ] A\n- [ ] B\n- [ ] C\n- [x] D\n- [ ] E\n:::';
+  const p = await pageFor(browser, [note(1, 'Lista', text)]);
+  const rows = p.locator('.ProseMirror .milkdown-list-item-block:visible');
+  await rows.nth(3).waitFor();
+  assert.equal(await rows.count(), 4);
+  const a = await rows.nth(2).boundingBox(), b = await rows.nth(3).boundingBox();
+  const grip = p.locator('.desktop-block-grip');
+  const end = a.y + a.height;
+  assert.ok(b.y > end);
+  for (const x of [a.x + 48, a.x + 10, a.x - 12, a.x - 36]) {
+    for (const [y, expected] of [[end - 3, a], [end + 1, a], [b.y - 1, b], [b.y + 3, b], [b.y - 1, b], [end + 1, a]]) {
+      await p.mouse.move(x, y);
+      await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(Math.abs((await grip.boundingBox()).y - expected.y) < 1, 'Grip jumped between checklist rows');
+    }
+  }
+  await p.context().close();
+  console.log('PASS checklist grip tracks visible rows over text, checkboxes and the margin');
+}
+
 async function blockDrag(browser) {
   const p = await pageFor(browser, [note(1, 'Bloki', 'A\n\nB\n\nC\n\nD')]);
   const rows = p.locator('.ProseMirror > p');
@@ -917,7 +938,7 @@ async function run(){
       const scenario=require(file);
       return [Object.defineProperty(async browser=>scenario({browser,pageFor,note,db,read,shot,saved,waitForStorage}), 'name', {value:name})];
     });
-    for(const test of [...additions,editorInput,deliberateTouch,newTitle,blockDrag,dragLanding,editingDurability,journey,warmIndex,dockAndToggle,concurrentEdits,mobileSearch,databaseViews,tabPositions,localSync,failureRecovery,styling,largeLibrary,filteredTasks,migrationRetry]){
+    for(const test of [...additions,editorInput,deliberateTouch,newTitle,checklistGrip,blockDrag,dragLanding,editingDurability,journey,warmIndex,dockAndToggle,concurrentEdits,mobileSearch,databaseViews,tabPositions,localSync,failureRecovery,styling,largeLibrary,filteredTasks,migrationRetry]){
       if(process.argv[2] && !process.argv.slice(2).includes(test.name))continue;
       try { await test(browser); }
       catch(error) {

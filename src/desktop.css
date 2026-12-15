@@ -61,7 +61,7 @@ html:has(.notes-layout[data-desktop]), .notes-layout[data-desktop] {
   inset-inline-end: 0;
   inline-size: 22px;
   min-block-size: 26px;
-  color: var(--quiet);
+  color: color-mix(in oklab, var(--quiet) 65%, transparent);
   cursor: grab;
 }
 .desktop-block-grip:active { cursor: grabbing; }
@@ -72,7 +72,7 @@ html:has(.notes-layout[data-desktop]), .notes-layout[data-desktop] {
   padding-inline-end: 4px;
 }
 .desktop-block-grip:is(:hover, :focus-visible) > .button-face { background: transparent; }
-.desktop-block-grip:is(:hover, :focus-visible) { color: var(--text); }
+.desktop-block-grip:is(:hover, :focus-visible) { color: var(--muted); }
 .notes-layout[data-desktop] .ProseMirror :is(.ProseMirror-selectednode, .desktop-selected-block) {
   border-radius: var(--radius-sm);
   outline: 1px solid transparent;

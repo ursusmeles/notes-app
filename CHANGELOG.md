@@ -5,6 +5,7 @@
 ## 1.5.5 · 15 December 2026 · Web
 
 - Drag a block by its handle or anywhere in the margin close to the text. Start farther left to select several blocks.
+- Smaller, quieter handles follow the nearest list item as you move between rows.
 
 ## 1.5.5 · 13 December 2026 · Web and Android
 

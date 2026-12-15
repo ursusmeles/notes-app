@@ -124,7 +124,10 @@ function verticalBlock(blocks: BodyBlock[], y: number, nearest: boolean) {
     const distance = Math.min(Math.abs(rect.top - y), Math.abs(rect.bottom - y));
     if (rect.height && distance < gap) { gap = distance; candidate = body; }
   }
-  const before = blocks[start - 1];
+  const before = blocks[start - 1], after = blocks[start];
+  // Resolve row gaps before the enclosing list can take the grip.
+  if (before && after && isListItem(before.block) && isListItem(after.block) &&
+      after.element.parentElement?.contains(before.element)) return candidate;
   if (before) {
     for (let parent = before.element.parentElement; parent && !parent.classList.contains('ProseMirror'); parent = parent.parentElement) {
       const container = blocks.find(block => block.element === parent);
@@ -161,6 +164,10 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
 
   function blockAt(target: Element, y?: number, blocks = bodies) {
     if (y !== undefined && target.closest('.desktop-block-gutter')) return verticalBlock(blocks, y, false);
+    if (y !== undefined && target.matches('.managed-list')) {
+      const rows = blocks.filter(block => isListItem(block.block) && target.contains(block.element));
+      if (rows.length) return verticalBlock(rows, y, true);
+    }
     for (let i = blocks.length - 1; i >= 0; i--) if (blocks[i]!.element.contains(target)) return blocks[i];
   }
 
@@ -416,7 +423,7 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
       {hoveredBlock && gripBounds && root.current && <Button className="desktop-block-grip"
         style={{ top: gripBounds.top - root.current.getBoundingClientRect().top }}
         aria-label={t("Zaznacz lub przeciągnij blok")}>
-        <GripVertical size={17} aria-hidden="true" />
+        <GripVertical size={15} aria-hidden="true" />
       </Button>}
     </div>
   </div>;

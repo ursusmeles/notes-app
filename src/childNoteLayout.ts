@@ -131,6 +131,7 @@ export function readChildLayoutView(editor: EditorView): ChildLayoutView {
   const blocks: BodyBlock[] = [];
   doc.descendants((block, at, parent, index) => {
     if (block.isInline || block.type.name === layoutType ||
+        block.type.name === 'list_item' && parent?.attrs.hide && block.attrs.checked ||
         parent?.type.name === 'toggle_section' && (index === 0 || parent.attrs.collapsed)) return false;
     if (parent !== doc && !(parent && isDropContainer(parent)) && block.type.name !== 'list_item' && !canMoveToList(block)) return;
     const cached = mountedBlocks.get(block);
