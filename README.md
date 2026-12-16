@@ -4,14 +4,14 @@ Notes is a free, open-source Markdown notebook. Write, search and organise notes
 
 ## Recommended ways to use Notes
 
-- **Android** — [Download the signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk) and open it on your phone to install Notes. You can start writing without a server.
+- **Android** — [Download Notes 1.5.6 (signed APK)](https://github.com/ursusmeles/notes-app/releases/download/v1.5.6/Notes.apk) and open it on your phone to install Notes. You can start writing without a server.
 - **Desktop** — [Use the web app](docs/guide.md#use-the-web-app) in a browser or install it as a desktop app. Open an existing Notes site or [host your own](docs/self-hosting.md).
 
 **[Try the browser demo](https://try-notes.helio62.pl/)** with a sample notebook. Edits stay in your browser. You can [export the notebook](docs/guide.md#keep-your-demo-notes) and keep working in either app.
 
 [Sync between devices](docs/self-hosting.md#set-up-access) is optional. The server can read synced notes.
 
-[User guide](docs/guide.md) · [Release notes and APK checksum](https://github.com/ursusmeles/notes-app/releases/latest) · [Changelog](CHANGELOG.md)
+[User guide](docs/guide.md) · [1.5.6 release notes and APK checksum](https://github.com/ursusmeles/notes-app/releases/tag/v1.5.6) · [Changelog](CHANGELOG.md)
 
 ![Notes in dark and light mode](docs/images/cover.jpg)
 
