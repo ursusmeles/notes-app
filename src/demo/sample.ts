@@ -4,6 +4,28 @@ import { localDateKey, dailyId } from '../dailyModel';
 import { attachmentBase64 } from '../attachments';
 import { makeNotebookArchive } from '../../shared/notebookArchive.mjs';
 
+const repository = 'https://github.com/ursusmeles/notes-app';
+export const demoLinks = {
+  apk: repository + '/releases/latest/download/Notes.apk',
+  sync: repository + '/blob/main/docs/self-hosting.md',
+  repository,
+};
+
+export const originalGuide = [
+  'Edit anything here. Your copy stays in this browser. To keep a file or start over, open **Demo · Saved locally** at the bottom of the sidebar.',
+  '## Writing', 'Type `/` for blocks or `[[` to link a note. Try editing the [Block showcase](notes://note/blocks "notes:auto"). This checklist also appears in **All tasks**.',
+  '- [ ] Pick a photo for the wall\n- [ ] Add a note about the paper',
+  '## Moving things around', 'Open the [Trail atlas](notes://note/atlas) in **Board** and drag a card to another column. Switch to **Calendar** to change the date.',
+  '### Keyboard', '**Ctrl+K** to search · **Ctrl+Shift+P** for commands\n\nPress **Ctrl+A** once for the current block and twice for the whole note body.',
+].join('\n\n');
+
+export const gettingStarted = [
+  originalGuide,
+  '## Keep your notebook',
+  'Choose **Demo · Saved locally → Export notebook**. In Notes on Android or your own server, open **Notebooks → Import** and select the exported file.',
+  '[Android APK](' + demoLinks.apk + ') · [Self-hosted sync](' + demoLinks.sync + ') · [GitHub](' + demoLinks.repository + ')',
+].join('\n\n');
+
 const stage: Property = { id: 'stage', name: 'Stage', type: 'status', options: [
   { id: 'plan', label: 'Planned', color: 'blue' },
   { id: 'field', label: 'In the field', color: 'orange' },
@@ -138,13 +160,7 @@ export async function sampleNotes() {
     '[The Met collection](https://www.metmuseum.org/art/collection "notes:bookmark-label")',
     '[Library of Congress photographs](https://www.loc.gov/pictures/ "notes:bookmark-label")',
   ].join('\n\n'));
-  add('start', 'Getting started', 'compass', [
-    'Edit anything here. Your copy stays in this browser. To keep a file or start over, open **Demo · Saved locally** at the bottom of the sidebar.',
-    '## Writing', 'Type `/` for blocks or `[[` to link a note. Try editing the [Block showcase](notes://note/blocks "notes:auto"). This checklist also appears in **All tasks**.',
-    '- [ ] Pick a photo for the wall\n- [ ] Add a note about the paper',
-    '## Moving things around', 'Open the [Trail atlas](notes://note/atlas) in **Board** and drag a card to another column. Switch to **Calendar** to change the date.',
-    '### Keyboard', '**Ctrl+K** to search · **Ctrl+Shift+P** for commands\n\nPress **Ctrl+A** once for the current block and twice for the whole note body.',
-  ].join('\n\n'));
+  add('start', 'Getting started', 'compass', gettingStarted);
   add('blocks', 'Block showcase', 'notebook', [
     'Anka taped six sheets of A4 above the long table at the hut and sent me a photo. They look tiny up there. I’ll take an A3 print up tomorrow.',
     '## Morning bus',

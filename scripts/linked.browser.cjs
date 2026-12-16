@@ -132,8 +132,8 @@ module.exports = async function linked({browser,pageFor,note,db,read,shot,waitFo
   assert.equal(await embedded.locator('.db-table col:not(.db-table-column)').count(),0);
   await waitForStorage(mobile,async()=>(await (await import('/src/notes.ts')).listNotes('default',['20']))[0].markdown.includes('table'));
   await mobile.reload();
-  await openHost();
   await embedded.locator('.db-table').waitFor();
+  assert.equal(new URL(mobile.url()).hash,'#/note/20');
   await shot(mobile,'linked-table-mobile');
   await tap('Opcje widoku',embedded);
   await tap('Usuń z notatki');

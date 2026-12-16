@@ -270,6 +270,11 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
     return () => { sizes.disconnect(); observer?.disconnect(); };
   }, [desktop, !!tabs]);
   const currentLabel = title.trim() || t("Bez tytułu");
+  useLayoutEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
+    document.title = currentLabel + ' · Notes';
+    return () => { document.title = 'Notes'; };
+  }, [currentLabel]);
 
   const callbacks = useRef({ onSaved, onRecovery, desktop });
   callbacks.current = { onSaved, onRecovery, desktop };

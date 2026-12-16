@@ -2,25 +2,25 @@
 
 [Overview](../README.md) · [User guide](guide.md) · [Development](development.md)
 
-Android works offline on its own. Run this service if you want the web app, sync between devices or read-only links. One Docker container serves the web app and API. SQLite databases and attachments live in a Docker volume.
+The first step gives you a working web app on one computer. For sync or read-only links, continue with [HTTPS](#set-up-https) and [notebook access](#set-up-access).
 
 ## Start the service
 
-Use a machine with Git, Docker Engine and Docker Compose v2. The commands below assume a Linux host. Run them in the same project directory each time.
+You’ll need Git, Docker Engine and Docker Compose v2. Run these commands in a Linux terminal.
 
 ```sh
 git clone https://github.com/ursusmeles/notes-app.git
 cd notes-app
 docker compose up -d --build
-docker compose ps
-curl -fsS http://127.0.0.1:18765/health
 ```
 
-Wait for the build to finish. The health check should return `{"service":"notes-sync","version":1}`. If it fails, run `docker compose logs --tail=100 notes`. The app listens on the host's loopback interface. You can try it at <http://127.0.0.1:18765> from that machine.
+When the build finishes, open <http://127.0.0.1:18765> on the same computer and click **New**. Notes saves your work in this browser. That’s all you need for local use.
+
+If the page won’t open, run `docker compose ps` and `docker compose logs --tail=100 notes` from the `notes-app` directory. When the service is ready, <http://127.0.0.1:18765/health> returns `{"service":"notes-sync","version":1}`.
 
 ## Set up HTTPS
 
-Use a dedicated hostname and serve Notes at the root of the site. Android and notebook pairing require HTTPS. Point your DNS record at the server. With Caddy installed on the same host, add the following to your Caddyfile, replacing `notes.example.org` with your hostname.
+Use a dedicated hostname and serve Notes at the root of the site. Connecting a notebook to the server requires HTTPS. Point your DNS record at the server. With Caddy installed on the same host, add the following to your Caddyfile, replacing `notes.example.org` with your hostname.
 
 ```caddyfile
 notes.example.org {

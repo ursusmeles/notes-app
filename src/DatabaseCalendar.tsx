@@ -176,17 +176,22 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
   const anchor = useRef<ScrollAnchor | null>({ week: monday(selected), offset: 0, reveal: selected });
   const lastGrid = useRef<ScrollAnchor | null>(null);
   const restoredTop = useRef<number | null>(null);
-  const grouped = useMemo(() => {
+  const { grouped, unscheduled } = useMemo(() => {
     const days = new Map<string, Row[]>();
+    const unscheduled: Row[] = [];
     for (const row of rows) {
       const value = readCell(row, property);
       const key = typeof value === 'string' ? datePattern.exec(value)?.[1] : undefined;
-      if (!key || !Number.isFinite(Date.parse(key))) continue;
+      const time = key ? Date.parse(key) : NaN;
+      if (!key || !Number.isFinite(time) || dateKey(time / dayMs) !== key) {
+        unscheduled.push(row);
+        continue;
+      }
       const entries = days.get(key);
       if (entries) entries.push(row);
       else days.set(key, [row]);
     }
-    return days;
+    return { grouped: days, unscheduled };
   }, [rows, property]);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 9 } }),
@@ -254,6 +259,13 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
     const key = dateKey(selected);
     return [key, ...[...grouped.keys()].filter(k => k > key).sort()];
   }, [selected, grouped, agenda]);
+  const undated = unscheduled.length > 0 && <section className="db-unscheduled" aria-label={t("Bez ustalonej daty")}>
+    <h3>{t("Bez ustalonej daty")} <span>{unscheduled.length}</span></h3>
+    <div className="db-unscheduled-cards">
+      {unscheduled.map(row => <CalendarCard key={row.note.id} row={row} day={selected}
+        icon={icon} fields={fields} onOpen={onOpen} movable={!!onMove} />)}
+    </div>
+  </section>;
   const [shown, setShown] = useState(14);
   useEffect(() => setShown(14), [selected]);
   return <DndContext sensors={sensors} collisionDetection={collisionDetection}
@@ -267,10 +279,12 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
       const row = rows.find(row => row.note.id === active.id);
       const value = row && readCell(row, property);
       const parts = typeof value === 'string' ? datePattern.exec(value) : null;
-      if (row && parts && over && over.id !== parts[1])
-        landing.destination(onMove?.(row.note.id, String(over.id) + (parts[2] ?? '')),
+      if (row && over && over.id !== parts?.[1]) {
+        if (agenda && !parts && typeof over.data.current?.day === 'number') jumpTo(over.data.current.day);
+        landing.destination(onMove?.(row.note.id, String(over.id) + (parts?.[2] ?? '')),
           () => document.querySelector('.db-calendar-open[data-note-open-id="' + CSS.escape(row.note.id) + '"]')
             ?? document.querySelector('[data-date="' + CSS.escape(String(over.id)) + '"]'));
+      }
     }}
     accessibility={{ screenReaderInstructions: { draggable: t("Spacja podnosi lub odkłada wpis. Użyj strzałek, aby zmienić dzień.") },
       announcements: { onDragStart: () => t("Podniesiono wpis."), onDragOver: ({ over }) => over?.data.current?.label,
@@ -301,6 +315,7 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
             movable={!!onMove} onPick={() => jumpTo(day)} />;
         })}
       </div>
+      {undated}
       <div ref={agendaList}>
         {upcoming.slice(0, shown).map(key => {
           const day = Math.floor(Date.parse(key) / dayMs);
@@ -320,24 +335,27 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
         })}
       </div>
       {upcoming.length > shown && <Button className="db-action" onClick={() => setShown(shown + 14)}>{t("Pokaż więcej")}</Button>}
-    </div> : <div ref={viewport} className="db-scroll db-calendar-scroll" role="region" aria-label={t("Kalendarz wpisów")} tabIndex={0} onScroll={scroll}>
-      <div className="db-calendar-grid" role="table" aria-label={t("Terminy wpisów")}>
-        <div ref={weekdaysRow} className="db-calendar-weekdays" role="row">
-          {weekDays.map(index => <span key={index} role="columnheader" data-weekend={index >= 5 || undefined}>
-            {dateFormatter({ weekday: 'short', timeZone: 'UTC' }).format(dateOf(monday(0) + index))}
-          </span>)}
-        </div>
-        <div ref={weekList} role="rowgroup">
-          {Array.from({ length: (range.to - range.from) / 7 }, (_, index) => {
-            const week = range.from + index * 7;
-            return <div className="db-calendar-week" key={week} role="row" data-week={week}>
-              {weekDays.map(offset => {
-                const day = week + offset;
-                return <CalendarDay key={day} day={day} weekend={offset >= 5} today={day === today} rows={grouped.get(dateKey(day))}
-                  fields={fields} icon={icon} onCreate={onCreate} onOpen={onOpen} movable={Boolean(onMove)} />;
-              })}
-            </div>;
-          })}
+    </div> : <div className="db-calendar-layout">
+      {undated}
+      <div ref={viewport} className="db-scroll db-calendar-scroll" role="region" aria-label={t("Kalendarz wpisów")} tabIndex={0} onScroll={scroll}>
+        <div className="db-calendar-grid" role="table" aria-label={t("Terminy wpisów")}>
+          <div ref={weekdaysRow} className="db-calendar-weekdays" role="row">
+            {weekDays.map(index => <span key={index} role="columnheader" data-weekend={index >= 5 || undefined}>
+              {dateFormatter({ weekday: 'short', timeZone: 'UTC' }).format(dateOf(monday(0) + index))}
+            </span>)}
+          </div>
+          <div ref={weekList} role="rowgroup">
+            {Array.from({ length: (range.to - range.from) / 7 }, (_, index) => {
+              const week = range.from + index * 7;
+              return <div className="db-calendar-week" key={week} role="row" data-week={week}>
+                {weekDays.map(offset => {
+                  const day = week + offset;
+                  return <CalendarDay key={day} day={day} weekend={offset >= 5} today={day === today} rows={grouped.get(dateKey(day))}
+                    fields={fields} icon={icon} onCreate={onCreate} onOpen={onOpen} movable={Boolean(onMove)} />;
+                })}
+              </div>;
+            })}
+          </div>
         </div>
       </div>
     </div>}

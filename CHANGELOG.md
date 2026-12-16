@@ -2,6 +2,13 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.5.6 · 16 December 2026 · Web and Android
+
+- The demo menu and **Getting started** link to the Android APK, self-hosting guide and GitHub. Both explain how to keep your demo notebook.
+- On the web, bookmark a note by its URL and use Back and Forward to revisit it. The browser tab shows the note title.
+- Opening a note already in a desktop tab switches to it. Reloading at phone width preserves the desktop workspace.
+- Calendar shows **Unscheduled** entries. Drag a card onto a day to set its date.
+
 ## 1.5.5 · 15 December 2026 · Web
 
 - Drag a block by its handle or anywhere in the margin close to the text. Start farther left to select several blocks.

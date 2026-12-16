@@ -1,19 +1,34 @@
 # Using Notes
 
-[Overview](../README.md) · [Writing](#write-and-link-notes) · [Finding notes](#find-and-organise-notes) · [Tasks](#daily-notes-and-tasks) · [Databases](#use-notes-as-a-database) · [Shortcuts](#keyboard-shortcuts) · [Sync](#sync-share-and-export)
+[Overview](../README.md) · [Web app](#use-the-web-app) · [Android](#use-the-android-app) · [Writing](#write-and-link-notes) · [Finding notes](#find-and-organise-notes) · [Tasks](#daily-notes-and-tasks) · [Databases](#use-notes-as-a-database) · [Shortcuts](#keyboard-shortcuts) · [Sync](#sync-share-and-export)
 
 To switch to English, open **Notes** at the top of the sidebar and choose **Language → English**. In the same menu, use **Theme** to change the appearance. Both settings apply to this device.
 
 ## Start a notebook
 
-[Try the sample notebook](https://try-notes.helio62.pl/) to explore Notes without setting up a server. You can edit the sample offline after the first load. Choose **Demo · Saved locally → Export notebook** to keep a copy, or **Reset sample notebook** to start over. Reset affects the demo in every tab of this browser.
+### Use the web app
 
-Choose **New** in the sidebar, give the note a title, then press Enter or the keyboard’s Next key to start writing. Notes saves on this device as you type. You can start offline without a server.
+Open the Notes address you were given or [run Notes on your own computer](self-hosting.md#start-the-service). To try a sample notebook first, [open the demo](https://try-notes.helio62.pl/). Demo edits stay in your browser.
 
-- **Web** — Open your Notes site in Chrome or Edge and use the install option in the address bar or browser menu. Open the installed app online once so it can cache the editor. To finish an update, close all Notes tabs and windows, then reopen online.
-- **Android** — [Download the signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk) or [build one locally](development.md#build-android-locally). Press and hold the app icon for **New note**, **New task**, **Search** or **Today’s note**. Updates must use the same signing certificate.
+- **Start writing.** Click **New** in the sidebar, type a title and press Enter. Notes saves your work in this browser as you type.
+- **Join an existing notebook.** Click the notebook name at the bottom of the sidebar, then **Join with a key**. Enter the site address and invitation key. Click **Join**.
+- **Install on desktop (optional).** In Chrome or Edge, look for the install option in the address bar or browser menu. Open the app online once and let it finish loading before going offline.
 
-An unpaired notebook lives in the app or browser profile where you created it. [Export a copy](#sync-share-and-export) before clearing site data or uninstalling the app.
+To finish an update, close all Notes windows and tabs, then reopen online. [Export local notebooks](#sync-share-and-export) before clearing site data.
+
+### Use the Android app
+
+[Download the signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk), open it and follow the installation prompts. Tap **New** to write your first note. Press and hold the app icon for **New note**, **New task**, **Search** or **Today’s note**.
+
+Export local notebooks before uninstalling. If you [build your own APK](development.md#build-android-locally), use the same signing certificate for each update.
+
+### Keep your demo notes
+
+1. In the demo sidebar, choose **Demo · Saved locally → Export notebook**.
+2. Open the full web app or the Android app. Select the notebook name at the bottom of the sidebar, choose **Import** and open the exported file.
+3. Select **On this device** for a local copy or **On the server** for sync. Server imports require the [owner key](self-hosting.md#set-up-access). Choose **Import**.
+
+**Reset sample notebook** replaces the demo in every tab of this browser.
 
 ## Write and link notes
 
@@ -46,7 +61,11 @@ Tap the icon beside the title to search for an emoji or choose a line icon. Open
 
 ## Find and organise notes
 
-Choose **Search…** in the sidebar or press Ctrl+K to see recent notes. After three characters, local search matches titles and content. Type `>` to search commands. On desktop, you can open several tabs and use the outline at the right edge of a note with headings. Switching notes keeps recent undo history for unchanged notes during this session. Reloading clears it.
+Choose **Search…** in the sidebar or press Ctrl+K to see recent notes. After three characters, local search matches titles and content. Type `>` to search commands. On desktop, use the outline at the right edge of a note with headings. Switching notes keeps recent undo history for unchanged notes during this session. Reloading clears it.
+
+Middle-click a note to open a new desktop tab. A normal click switches to an existing tab if the note is already open. Your desktop tabs survive reloading in a narrow window.
+
+Use browser Back and Forward to revisit notes. A bookmark like `#/note/<id>` opens the note in the current notebook. It grants no access. To give someone read-only access, use **Share**.
 
 - Swipe from the left edge to open the sidebar. Swipe back to close it. Swipe across the top bar to switch notes.
 - Use **Pin** to keep a note near the top. To move it, choose **Move to…** or press and hold its row. Drop it on a note to nest it, or between rows to reorder. Use the breadcrumbs above the title to return to a parent.
@@ -81,6 +100,8 @@ Open the parent note’s three-dot menu and choose **Turn into a database**. Its
 **List** works without a checkbox. Add a **Checkbox field** property to turn it into a checklist. The first list view supplies tasks to **All tasks**. Unchecked entries appear first unless you choose another sort. In **View settings → View columns**, set the width of **Title** to **Auto** to align other fields to the right.
 
 **Table** and **List** can group entries. In **Board**, drag cards across columns or edit the subgroup field to change sections. **Gallery** uses the note cover or first image. **Timeline** plots entries between two dates.
+
+In **Calendar**, entries without a date appear under **Unscheduled**. Drag one onto a day to set the date. On a phone, press and hold its grip and drag it to the week strip.
 
 **Relation** links entries across databases in the same notebook. **Rollup** can count linked entries, calculate totals or averages, find minimums or maximums, and report checkbox completion. A rollup cannot use another rollup as its input.
 

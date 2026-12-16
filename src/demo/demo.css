@@ -1,0 +1,18 @@
+.demo-links {
+  display: grid;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border);
+}
+.demo-links a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--tap);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius);
+  color: var(--text-subtle);
+  font: 500 13px var(--sans);
+  text-decoration: none;
+}
+.demo-links a:is(:hover, :focus-visible) { background: var(--hover); color: var(--text); }
+.demo-links svg { color: var(--quiet); }

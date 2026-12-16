@@ -41,6 +41,7 @@ import { recentSearchResults, useSearchIndex } from './searchIndex';
 import { QuickCapture } from './QuickCapture';
 import { sync } from './sync';
 import { useNotebookTabs } from './useNotebookTabs';
+import { browserTarget, useNoteHistory } from './useNoteHistory';
 import { tabLibrarySection, type LibrarySection, type NoteTab } from './tabSession';
 import { Button, SidebarButton, closeOnBackdrop, useModal } from './ui';
 import { NotebookPicker } from './NotebookPicker';
@@ -133,7 +134,9 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
   const [selection, setSelection] = useState<Selection>(null);
   const [librarySection, setLibrarySection] = useState<LibrarySection>('archive');
   const [templatePicker, setTemplatePicker] = useState<{ parentId: string | null; values: Values }>();
-  const [drawerOpen, setDrawerOpen] = useState(desktop || !demo);
+  const desktopSidebar = useState(true);
+  const mobileDrawer = useState(!desktop && !demo);
+  const [drawerOpen, setDrawerOpen] = desktop ? desktopSidebar : mobileDrawer;
   const [drawerReady, setDrawerReady] = useState(false);
   const [desktopEditingId, setDesktopEditingId] = useState<string>();
   const [context, setContext] = useState<NoteMenuTarget | null>(null);
@@ -365,7 +368,11 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
       const byId = new Map(entries.map(note => [note.id, note]));
       const oldJournals = options.daily && entries.some(n=>legacyJournal(n.id))
         ? dailyNavigation(partitionNotes(templateLibrary(entries).regularNotes).visibleNotes,true).journals : undefined;
-      const tab = restoreTabs(byId,oldJournals);
+      const link = browserTarget(notebookId);
+      const requested = link && byId.has(link) && !oldJournals?.has(link) ? link : undefined;
+      const tab = restoreTabs(byId, oldJournals, requested);
+      if (!desktop && requested) setDrawerOpen(false);
+      if (!desktop && tab?.target === null) setDrawerOpen(true);
       if (tab) {
         const section = tabLibrarySection(tab.target);
         if (tab.target === ':daily' && options.daily) setSelection('daily');
@@ -496,9 +503,13 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
     };
   }, [drawer]);
 
-  function openNote(note: Note, fromSearch = false) {
+  function openNote(note: Note, source?: 'search' | 'tab') {
     blankTab.current = false;
     const changed = activeNote?.id !== note.id;
+    if (desktop && changed && source !== 'tab') {
+      const existing = tabs.find(tab => tab.target === note.id);
+      if (existing) setActiveTab(existing.id);
+    }
     if (titleRequest.current?.id !== note.id) titleRequest.current = undefined;
     if (changed || activeNote?.partial) {
       rememberRecent(note.id);
@@ -506,7 +517,7 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
       if (loaded) prefetched.current = undefined;
       setSelection(loaded ?? note);
     }
-    setSearchArrival(fromSearch && changed);
+    setSearchArrival(source === 'search' && changed);
     if (!desktop) setDrawerOpen(false);
   }
 
@@ -582,7 +593,7 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
       }
       setSearchOpen(false);
       setSearchMatch(query ? {id: target.id, query} : undefined);
-      openNote(target, true);
+      openNote(target, 'search');
     };
     if (target.id !== activeNote?.id && editor.current && (desktop || !drawerOpen)) {
       return await editor.current.leave(current => {
@@ -620,13 +631,33 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
     else {
       const note = notesById.get(tab.target ?? '');
       if (note && saved && note.id === saved.id) setSelection(saved);
-      else if (note) openNote(note);
+      else if (note) openNote(note, 'tab');
       else if (!note) {
         blankTab.current = true;
         setSelection(null);
       }
     }
   }
+
+  useNoteHistory(notebookId, tabsReady, !desktop && drawerOpen ? ':drawer' : tabTarget, async () => {
+    if (creating) return false;
+    return editor.current ? editor.current.leave(updateList) : true;
+  }, target => {
+    const section = tabLibrarySection(target);
+    const note = target && notesById.get(target);
+    if (note) openNote(note);
+    else if (target === ':drawer' && !desktop) setDrawerOpen(true);
+    else if (section) openLibrary(section);
+    else if (target === ':daily' && options.daily) showView('daily');
+    else if (target === ':tasks' && options.tasks) showView('tasks');
+    else if (target === null && desktop && tabs.length > 1) {
+      activateTab(tabs.find(tab => tab.target === null) ?? { id: activeTab, target: null });
+    } else return false;
+    journey.current = [];
+    setSearchOpen(false);
+    setContext(null);
+    return true;
+  });
 
   function openLibrary(section: LibrarySection) {
     blankTab.current = false;

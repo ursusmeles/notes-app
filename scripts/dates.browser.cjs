@@ -53,8 +53,8 @@ module.exports=async({browser,pageFor,note,shot,waitForStorage})=>{
     assert.equal(await next.getAttribute('data-due'),'future');
     await waitForStorage(p,async()=>(await (await import('/src/notes.ts')).listNotes('default'))[0].markdown.includes('@04.04.2027'));
     await p.reload();
-    if(mobile) await p.locator('.tree-row .note-row').first().tap();
     await next.waitFor();
+    assert.equal(new URL(p.url()).hash,'#/note/1');
     assert.equal(await next.innerText(),'@04.04.2027 22:45');
     await last.click({position:{x:1,y:5}});
     await p.keyboard.press('End');

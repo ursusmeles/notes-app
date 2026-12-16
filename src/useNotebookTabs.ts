@@ -5,26 +5,40 @@ import type { Note } from './noteModel';
 const initial = { id: 'initial', target: null };
 
 export function useNotebookTabs(key: string, desktop: boolean, target: string | null) {
-  const [session] = useState(() => desktop ? readTabSession(key) : undefined);
+  const [session] = useState(() => readTabSession(key));
+  const wasDesktop = useRef(desktop);
   const [tabs, setTabs] = useState<NoteTab[]>(() => session?.tabs ?? [initial]);
   const [activeTab, setActiveTab] = useState(() => session?.active ?? initial.id);
   const [tabsReady, setReady] = useState(false);
   const blankTab = useRef(false);
 
-  function restoreTabs(byId: Map<string, Note>, journals?: Set<string>) {
+  function restoreTabs(byId: Map<string, Note>, journals?: Set<string>, requested?: string) {
     const valid = session?.tabs
       .map(tab => tab.target && journals?.has(tab.target) ? {...tab,target:':daily'} : tab)
       .filter(tab => tab.target === null || tab.target === ':tasks' || tab.target === ':daily' || tabLibrarySection(tab.target) || byId.has(tab.target));
-    const active = valid?.find(tab => tab.id === session?.active) ?? valid?.[0];
-    setTabs(valid?.length ? valid : [initial]);
+    let active = valid?.find(tab => tab.id === session?.active) ?? valid?.[0];
+    if (requested && requested !== active?.target) {
+      const existing = valid?.find(tab => tab.target === requested);
+      active = existing ?? { id: crypto.randomUUID(), target: requested };
+      if (!existing) valid?.push(active);
+    }
+    setTabs(valid?.length ? valid : [active ?? initial]);
     setActiveTab(active?.id ?? initial.id);
     setReady(true);
     return active;
   }
 
   useLayoutEffect(() => {
+    const expanded = desktop && !wasDesktop.current;
+    wasDesktop.current = desktop;
     if (!desktop || !tabsReady || tabs.length === 1 && target === null && !blankTab.current) return;
     const changed = tabs.some(tab => tab.id === activeTab && tab.target !== target);
+    // Keep the saved workspace intact if another note was opened while narrow.
+    if (expanded && changed && tabs.length > 1) {
+      const existing = tabs.find(tab => tab.target === target);
+      setActiveTab((existing ?? appendTab(target)).id);
+      return;
+    }
     const stored = changed ? tabs.map(tab => tab.id === activeTab ? { ...tab, target } : tab) : tabs;
     // A lone tab has no tab strip to update. Persist its destination without
     // forcing a second synchronous render of the just-mounted editor.

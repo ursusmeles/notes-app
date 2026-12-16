@@ -41,10 +41,17 @@ try {
   await page.keyboard.press('Control+Home');
   await page.keyboard.type('Test frame. ');
   await options.click();
+  const repository = 'https://github.com/ursusmeles/notes-app';
+  const links = [repository + '/releases/latest/download/Notes.apk', repository + '/blob/main/docs/self-hosting.md', repository];
+  await page.locator('.demo-links').waitFor();
+  assert.deepEqual(await page.locator('.demo-links a').evaluateAll(all => all.map(a => a.href)), links);
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export notebook' }).click();
   const archive = readNotebookArchive(JSON.parse(await readFile(await (await file).path(), 'utf8')));
   assert.match(archive.notes.find(n => n.id === 'light').markdown, /Test frame/);
+  const guide = archive.notes.find(n => n.id === 'start').markdown;
+  assert.match(guide, /Notebooks → Import/);
+  for (const link of links) assert.ok(guide.includes(link));
   for (const id of ['peaks', 'tripod']) {
     assert.equal(JSON.parse(archive.notes.find(n => n.id === id).databaseData).values.done, true);
   }
@@ -90,6 +97,46 @@ try {
   const atlasCards = page.locator('.database-view:not([data-embedded]) .db-gallery-card');
   await atlasCards.locator('img').first().waitFor();
   assert.equal(await atlasCards.count(), 6);
+
+  const tabs = () => page.locator('.note-tab-label').evaluateAll(all => all.map(tab => [tab.title, tab.hasAttribute('aria-current')]));
+  const workspace = await tabs();
+  assert.equal(workspace.length, 3);
+  await page.locator('.note-tab-label[title="Light in the Tatras"]').click();
+  await editor.locator('.note-columns').waitFor();
+  await page.locator('.note-row').filter({ hasText: 'Trail atlas' }).click();
+  await atlasCards.first().waitFor();
+  assert.deepEqual(await tabs(), workspace);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.note-tab-label').first().waitFor({ state: 'detached' });
+  await page.reload();
+  await atlasCards.first().waitFor();
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  await page.setViewportSize({ width: 1280, height: 840 });
+  await page.locator('.note-tab-label').first().waitFor();
+  assert.deepEqual(await tabs(), workspace);
+
+  await page.locator('.db-tab').filter({ hasText: 'Board' }).click();
+  const peaks = page.locator('.db-card-open[data-note-open-id="peaks"]');
+  await peaks.click();
+  await page.waitForFunction(() => location.hash === '#/note/peaks' && document.title === 'Red Peaks · Notes');
+  await page.goBack();
+  await peaks.waitFor();
+  assert.equal(new URL(page.url()).hash, '#/note/atlas');
+  assert.equal(await page.title(), 'Trail atlas · Notes');
+  await page.goForward();
+  await page.waitForFunction(() => document.title === 'Red Peaks · Notes');
+  await page.goBack();
+  await page.locator('.db-lane-add').first().click();
+  await page.locator('.note-title').fill('Route without a date');
+  await page.waitForFunction(() => document.title === 'Route without a date · Notes');
+  await page.goBack();
+  await page.locator('.db-tab').filter({ hasText: 'Calendar' }).click();
+  await page.locator('.db-unscheduled').getByText('Route without a date').waitFor();
+  await page.goto(base + '/#/note/start');
+  await editor.locator('a[href="' + repository + '"]').waitFor();
+  assert.equal(await page.title(), 'Getting started · Notes');
+  for (const link of links) assert.equal(await editor.locator('a[href="' + link + '"]').count(), 1);
+  console.log('PASS demo links, sidebar tab reuse, narrow reload, board history, unscheduled card and bookmarks');
   assert.deepEqual(errors, []);
   console.log('PASS demo dashboard, linked edits, showcase, export, offline reload, isolated mobile copy, reset, gallery and network isolation');
 } finally {

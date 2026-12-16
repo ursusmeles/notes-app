@@ -235,8 +235,8 @@ async function databaseViews(browser) {
     return rect.left>=box.left && rect.right<=box.right && rect.top>=box.top && rect.bottom<=box.bottom;
   });
   await p.reload();
-  await p.locator('.tree-row .note-row').first().click();
   await p.waitForSelector('.week-date');
+  assert.equal(new URL(p.url()).hash,'#/note/0');
   assert.equal(await select.inputValue(),'calendar');
   async function convert(label) {
     await p.locator('.editor-nav-actions [popovertarget]').click();
@@ -637,8 +637,8 @@ async function deliberateTouch(browser) {
   await p.waitForTimeout(160);
   assert.equal((await read(p))[0].markdown.match(/\[x\]/gi)?.length,1);
   await p.reload();
-  await p.locator('.tree-row .note-row').first().click();
   await p.waitForSelector('.label.checked');
+  assert.equal(new URL(p.url()).hash,'#/note/1');
   const boxButton=p.locator('.label-wrapper[role=checkbox][aria-checked=true]');
   await boxButton.focus();
   await p.keyboard.press('Space');
@@ -932,7 +932,7 @@ async function run(){
     await server.listen();
     origin=server.resolvedUrls.local[0];
     browser=await chromium.launch({executablePath:process.env.NOTES_CHROME,headless:true});
-    const additions = ['editing','blocks','media','notebook','spacing','typing','relations','layouts','linked','dates','motion','lists','daily'].flatMap(name => {
+    const additions = ['editing','blocks','media','notebook','spacing','typing','relations','layouts','linked','dates','motion','lists','daily','calendar','navigation'].flatMap(name => {
       const file='./'+name+'.browser.cjs';
       if(!require('node:fs').existsSync(__dirname+'/'+file)) return [];
       const scenario=require(file);

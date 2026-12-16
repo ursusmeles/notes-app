@@ -1,21 +1,23 @@
 # Notes
 
-**Free and open source** Markdown notebook for Android and the web, by [ursusmeles](https://github.com/ursusmeles) at Helio62. Write, search and organise notes offline in English or Polish. Sync is optional and runs on a server you host.
+Notes is a free, open-source Markdown notebook. Write, search and organise notes offline in English or Polish.
 
-**[Try Notes in your browser](https://try-notes.helio62.pl/)** · **[Download the Android APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk)** · [Self-hosting instructions](docs/self-hosting.md) · [User guide](docs/guide.md) · [Changelog](CHANGELOG.md)
+## Recommended ways to use Notes
 
-The demo opens your own editable copy of *Light in the Tatras*. Changes stay in this browser. Choose **Demo · Saved locally** in the sidebar to export your copy or reset it.
+- **Android** — [Download the signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk) and open it on your phone to install Notes. You can start writing without a server.
+- **Desktop** — [Use the web app](docs/guide.md#use-the-web-app) in a browser or install it as a desktop app. Open an existing Notes site or [host your own](docs/self-hosting.md).
+
+**[Try the browser demo](https://try-notes.helio62.pl/)** with a sample notebook. Edits stay in your browser. You can [export the notebook](docs/guide.md#keep-your-demo-notes) and keep working in either app.
+
+[Sync between devices](docs/self-hosting.md#set-up-access) is optional. The server can read synced notes.
+
+[User guide](docs/guide.md) · [Release notes and APK checksum](https://github.com/ursusmeles/notes-app/releases/latest) · [Changelog](CHANGELOG.md)
 
 ![Notes in dark and light mode](docs/images/cover.jpg)
 
-## Install
-
-- **Android** — Download the signed APK above, open it on your phone and follow the Android installation prompts. You can start writing immediately. [Release notes and SHA-256 checksum](https://github.com/ursusmeles/notes-app/releases/latest)
-- **Web and sync** — [Run the Docker Compose service](docs/self-hosting.md) and open your HTTPS site. The service stores synced notes in SQLite and can read their contents.
-
 ## Inside a notebook
 
-This trip plan has a checklist, a link to another note and a list of places to photograph. Each place opens as a note. You can also see the same collection on a [Kanban board](docs/images/board.png), grouped by status.
+In this trip plan, each place opens as a note. Switch to the [board](docs/images/board.png) to group the same places by status.
 
 [![Desktop editor with nested notes, tabs, a dated checklist and a filtered view of the hiking notebook](docs/images/editor.jpg)](docs/images/editor.jpg)
 
@@ -30,8 +32,4 @@ This trip plan has a checklist, a link to another note and a list of places to p
 
 </details>
 
-## Try it locally
-
-From the repository root, run `npm ci` and then `npm run dev` with Node.js 24. Open the local address shown in the terminal. In a new note, type `/` to choose a block or `[[` to link another note.
-
-[Development](docs/development.md) · [MIT license](LICENSE) · [Third-party notices](public/licenses/)
+By [ursusmeles](https://github.com/ursusmeles) at Helio62 · [Development](docs/development.md#run-locally) · [MIT license](LICENSE) · [Third-party notices](public/licenses/)
