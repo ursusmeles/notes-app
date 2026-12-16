@@ -2,22 +2,17 @@
 
 Notes is a free, open-source Markdown notebook. Write, search and organise notes offline in English or Polish.
 
-## Recommended ways to use Notes
-
-- **Android** — [Download Notes 1.5.6 (signed APK)](https://github.com/ursusmeles/notes-app/releases/download/v1.5.6/Notes.apk) and open it on your phone to install Notes. You can start writing without a server.
-- **Desktop** — [Use the web app](docs/guide.md#use-the-web-app) in a browser or install it as a desktop app. Open an existing Notes site or [host your own](docs/self-hosting.md).
-
-**[Try the browser demo](https://try-notes.helio62.pl/)** with a sample notebook. Edits stay in your browser. You can [export the notebook](docs/guide.md#keep-your-demo-notes) and keep working in either app.
-
-[Sync between devices](docs/self-hosting.md#set-up-access) is optional. The server can read synced notes.
-
-[User guide](docs/guide.md) · [1.5.6 release notes and APK checksum](https://github.com/ursusmeles/notes-app/releases/tag/v1.5.6) · [Changelog](CHANGELOG.md)
-
 ![Notes in dark and light mode](docs/images/cover.jpg)
+
+## Get started
+
+- **Android** — [Download Notes 1.5.6 (signed APK)](https://github.com/ursusmeles/notes-app/releases/download/v1.5.6/Notes.apk) and open it on your phone.
+- **Desktop** — [Install the desktop app](docs/guide.md#install-the-desktop-app) through Microsoft Edge.
+- **Demo** — [Try a sample notebook](https://try-notes.helio62.pl/) in your browser. Edits stay on this device.
 
 ## Inside a notebook
 
-In this trip plan, each place opens as a note. Switch to the [board](docs/images/board.png) to group the same places by status.
+In *Light in the Tatras*, each place opens as a note. Switch to the [board](docs/images/board.png) to group the same places by status. You can [keep your demo notes](docs/guide.md#keep-your-demo-notes) in either app.
 
 [![Desktop editor with nested notes, tabs, a dated checklist and a filtered view of the hiking notebook](docs/images/editor.jpg)](docs/images/editor.jpg)
 
@@ -31,5 +26,11 @@ In this trip plan, each place opens as a note. Switch to the [board](docs/images
 </p>
 
 </details>
+
+## Guides and releases
+
+The Android app works without a server. For desktop, use an existing Notes site or [host your own](docs/self-hosting.md). [Sync between devices](docs/self-hosting.md#set-up-access) is optional. The server can read synced notes.
+
+[User guide](docs/guide.md) · [1.5.6 release notes and APK checksum](https://github.com/ursusmeles/notes-app/releases/tag/v1.5.6) · [Changelog](CHANGELOG.md)
 
 By [ursusmeles](https://github.com/ursusmeles) at Helio62 · [Development](docs/development.md#run-locally) · [MIT license](LICENSE) · [Third-party notices](public/licenses/)

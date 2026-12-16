@@ -1,20 +1,10 @@
 # Using Notes
 
-[Overview](../README.md) · [Web app](#use-the-web-app) · [Android](#use-the-android-app) · [Writing](#write-and-link-notes) · [Finding notes](#find-and-organise-notes) · [Tasks](#daily-notes-and-tasks) · [Databases](#use-notes-as-a-database) · [Shortcuts](#keyboard-shortcuts) · [Sync](#sync-share-and-export)
+[Overview](../README.md) · [Android](#use-the-android-app) · [Desktop](#install-the-desktop-app) · [Writing](#write-and-link-notes) · [Finding notes](#find-and-organise-notes) · [Tasks](#daily-notes-and-tasks) · [Databases](#use-notes-as-a-database) · [Shortcuts](#keyboard-shortcuts) · [Sync](#sync-share-and-export)
 
 To switch to English, open **Notes** at the top of the sidebar and choose **Language → English**. In the same menu, use **Theme** to change the appearance. Both settings apply to this device.
 
 ## Start a notebook
-
-### Use the web app
-
-Open the Notes address you were given or [run Notes on your own computer](self-hosting.md#start-the-service). To try a sample notebook first, [open the demo](https://try-notes.helio62.pl/). Demo edits stay in your browser.
-
-- **Start writing.** Click **New** in the sidebar, type a title and press Enter. Notes saves your work in this browser as you type.
-- **Join an existing notebook.** Click the notebook name at the bottom of the sidebar, then **Join with a key**. Enter the site address and invitation key. Click **Join**.
-- **Install on desktop (optional).** In Chrome or Edge, look for the install option in the address bar or browser menu. Open the app online once and let it finish loading before going offline.
-
-To finish an update, close all Notes windows and tabs, then reopen online. [Export local notebooks](#sync-share-and-export) before clearing site data.
 
 ### Use the Android app
 
@@ -22,10 +12,22 @@ To finish an update, close all Notes windows and tabs, then reopen online. [Expo
 
 Export local notebooks before uninstalling. If you [build your own APK](development.md#build-android-locally), use the same signing certificate for each update.
 
+### Install the desktop app
+
+1. In Microsoft Edge, open your Notes site. If you don’t have one, [run Notes on your computer](self-hosting.md#start-the-service).
+2. Click the **App available** icon in the address bar and choose **Install**. If the icon is missing, open **… → More tools → Apps → Install this site as an app**.
+3. Notes opens in its own window. Let it finish loading once before going offline. You can reopen it from your computer’s app launcher or from `edge://apps`.
+
+Click **New** in the sidebar, type a title and press Enter. To join an existing notebook, click the notebook name at the bottom of the sidebar, then **Join with a key**. Enter the site address and invitation key and click **Join**.
+
+Notes saves local notebooks in your Edge profile. [Export them](#sync-share-and-export) before clearing site data. To finish an update, close all Notes windows and tabs, then reopen the app online.
+
 ### Keep your demo notes
 
+The [browser demo](https://try-notes.helio62.pl/) saves edits in this browser. To continue in either app, export your copy first.
+
 1. In the demo sidebar, choose **Demo · Saved locally → Export notebook**.
-2. Open the full web app or the Android app. Select the notebook name at the bottom of the sidebar, choose **Import** and open the exported file.
+2. Open the Android or desktop app. Select the notebook name at the bottom of the sidebar, choose **Import** and open the exported file.
 3. Select **On this device** for a local copy or **On the server** for sync. Server imports require the [owner key](self-hosting.md#set-up-access). Choose **Import**.
 
 **Reset sample notebook** replaces the demo in every tab of this browser.

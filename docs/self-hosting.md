@@ -14,7 +14,7 @@ cd notes-app
 docker compose up -d --build
 ```
 
-When the build finishes, open <http://127.0.0.1:18765> on the same computer and click **New**. Notes saves your work in this browser. That’s all you need for local use.
+When the build finishes, open <http://127.0.0.1:18765> in Microsoft Edge on the same computer and [install the desktop app](guide.md#install-the-desktop-app). Click **New** to start writing.
 
 If the page won’t open, run `docker compose ps` and `docker compose logs --tail=100 notes` from the `notes-app` directory. When the service is ready, <http://127.0.0.1:18765/health> returns `{"service":"notes-sync","version":1}`.
 
