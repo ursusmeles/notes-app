@@ -16,16 +16,11 @@ In *Light in the Tatras*, each place opens as a note. Switch to the [board](docs
 
 [![Desktop editor with nested notes, tabs, a dated checklist and a filtered view of the hiking notebook](docs/images/editor.jpg)](docs/images/editor.jpg)
 
-<details>
-<summary>Mobile screenshots · Gallery, tasks and search</summary>
-
 <p>
   <a href="docs/images/gallery.jpg"><img src="docs/images/gallery.jpg" width="32%" alt="Gallery of six trails with illustrated covers, dates and status"></a>
   <a href="docs/images/tasks.png"><img src="docs/images/tasks.png" width="32%" alt="Open tasks grouped by their source notes"></a>
   <a href="docs/images/search.jpg"><img src="docs/images/search.jpg" width="32%" alt="Local results for światło with matches highlighted in titles and text"></a>
 </p>
-
-</details>
 
 ## Guides and releases
 
