@@ -74,7 +74,7 @@ export function useDrawerSwipe(drawer: RefObject<HTMLDialogElement | null>, open
       const rect = panel.getBoundingClientRect();
       if (panel.open) {
         if (!target?.closest('.note-drawer') || target.closest('.tree-row, .pinned-note-row')) return;
-      } else if (touch.clientX > Math.max(edgeWidth, rect.right) || target?.closest('.editor-dock, .row-slide, .note-breadcrumbs, .database-view, .note-tabs')) return;
+      } else if (touch.clientX > Math.max(edgeWidth, rect.right) || target?.closest('.editor-dock, .row-slide, .note-breadcrumbs, .database-view, .note-tabs, .cover-frame[data-crop]')) return;
       const width = rect.width || innerWidth * .9;
       gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, extreme: touch.clientX, samples: [{ x: touch.clientX, time: event.timeStamp }], wasOpen: panel.open,
         offset: rect.width && !reduced.matches ? Math.max(-width, rect.x) : panel.open ? 0 : -width,

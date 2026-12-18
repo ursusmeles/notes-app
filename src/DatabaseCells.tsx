@@ -10,6 +10,21 @@ import { NoteIcon } from './NoteIcon';
 import { Button, closeOnBackdrop, dismissModal, useModal } from './ui';
 import { linkMetadata, openWebLink, webUrl } from './webLinks';
 
+export function CheckboxCell({ label, checked, onChange, children }: {
+  label: string; checked: boolean; onChange: (value: boolean) => Promise<void>; children?: ReactNode;
+}) {
+  const [pending, setPending] = useState<boolean | null>(null);
+  return <label className="db-checkbox-cell">
+    <input type="checkbox" aria-label={label} checked={pending ?? checked}
+      disabled={pending !== null} onChange={event => {
+        const next = event.currentTarget.checked;
+        setPending(next);
+        void onChange(next).catch(() => {}).finally(() => setPending(null));
+      }} />
+    {children}
+  </label>;
+}
+
 const icons: Record<PropertyType, LucideIcon> = {
   title: Type, icon: Image, text: TextCursorInput, number: Hash, currency: Coins, tags: Tags,
   date: CalendarDays, url: Link2, checkbox: CheckSquare, status: CircleDot, formula: Sigma,

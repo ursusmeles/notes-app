@@ -53,7 +53,7 @@ import { DesktopEditorControls, slashAt } from './DesktopEditorControls';
 import { desktopBlockSelection } from './desktopBlockSelection';
 import { EditorToolbar, keepCaretVisible, useEditorDock } from './EditorToolbar';
 import { imageBlockPlugins } from './imageBlocks';
-import { CoverDialog, NoteCover } from './NoteCover';
+import { CoverDialog, EditableCover, NoteCover } from './NoteCover';
 import { readCover, type Cover } from './coverModel';
 import { IconPicker, NoteIcon, noteIcon } from './NoteIcon';
 import { noteTitle, type Note } from './noteModel';
@@ -322,10 +322,15 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
   }
 
   async function saveCover(next?: Cover) {
-    if (!await pendingWrite.current) return false;
+    await pendingWrite.current;
+    const previous = draft.current.coverData;
     const candidate = { ...draft.current, coverData: next && JSON.stringify(next), updatedAt: Date.now() };
     draft.current = candidate;
-    if (!await persist(candidate)) return false;
+    if (!await persist(candidate)) {
+      // Cancelling a failed crop must not save it with a later text edit.
+      if (draft.current.coverData === candidate.coverData) draft.current = { ...draft.current, coverData: previous };
+      return false;
+    }
     setCover(next);
     return true;
   }
@@ -855,7 +860,8 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
           if (desktop) onEditingChange(true);
         }}
         onBlur={desktop ? event => { if (!event.currentTarget.contains(event.relatedTarget)) onEditingChange(false); } : undefined}>
-        {cover && <NoteCover cover={cover} />}
+        {cover && (reading || coverOpen ? <NoteCover cover={cover} /> :
+          <EditableCover cover={cover} onOpen={openCover} onSave={saveCover} />)}
         <NoteHeading icon={noteIcon({ ...note, icon }, database)} title={title} request={reading ? undefined : titleRequest} openIcon={reading ? undefined : openIcon}
           change={reading ? undefined : value => { setTitle(value); saveChange({ title: value }); }} next={reading ? undefined : advance} />
         {fields.length > 0 && <EntryProperties key={propertiesKey} storageKey={propertiesKey} reading={reading}

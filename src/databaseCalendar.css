@@ -137,6 +137,8 @@
   background: var(--surface-raised);
 }
 .db-calendar-card:is(:hover, :focus-within) { border-color: var(--border-strong); }
+.db-calendar-card[data-complete] { filter: grayscale(1); opacity: .62; }
+.db-calendar-card[data-complete]:is(:hover, :focus-within, [data-picked]) { opacity: .85; }
 .db-calendar-card[data-dragging] { opacity: .35; }
 .db-calendar-card-title { display: flex; align-items: start; }
 .db-calendar-open {
@@ -172,6 +174,19 @@
   font-size: 11px;
 }
 .db-calendar-value { display: flex; gap: 4px; align-items: center; min-inline-size: 0; }
+.db-calendar-value .db-checkbox-cell {
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: 22px;
+  padding-inline: 0;
+  cursor: pointer;
+}
+.db-calendar-value .db-checkbox-cell input { flex: none; }
+.db-calendar-value .db-checkbox-cell:is(:hover, :focus-within) { color: var(--text); }
+.db-calendar-value .db-checkbox-cell input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .db-calendar-value .db-checkbox-cell { min-block-size: 32px; }
+}
 .db-calendar-value > svg { flex: none; color: var(--muted); }
 .db-calendar-value > .lucide-square-check { color: var(--accent-text); }
 .db-calendar-value .db-rich-link { padding: 0; }

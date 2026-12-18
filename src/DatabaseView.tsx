@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
 import { DatabaseCalendar, todayDateKey } from './DatabaseCalendar';
-import { CellValue, EditCellDialog, DatabaseDialog, PropertyIcon } from './DatabaseCells';
+import { CellValue, CheckboxCell, EditCellDialog, DatabaseDialog, PropertyIcon } from './DatabaseCells';
 
 import {
   boardGroup, calendarDate, columnSize, columnSizes, columnSizing, columnWidth, databaseProperties, entryValues,
@@ -50,16 +50,6 @@ function CellEditor({ cell, onChange, onClose, onError }: { cell: Cell; onChange
     void onChange(row.note.id, property, next).then(onClose).catch(onError);
   }} />;
   return <EditCellDialog property={property} value={value} anchor={anchor} onClose={onClose} onSave={next => onChange(row.note.id, property, next)} />;
-}
-
-function CheckboxCell({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => Promise<void> }) {
-  const [pending, setPending] = useState<boolean | null>(null);
-  return <label className="db-checkbox-cell"><input type="checkbox" aria-label={label} checked={pending ?? checked}
-    disabled={pending !== null} onChange={event => {
-      const next = event.currentTarget.checked;
-      setPending(next);
-      void onChange(next).catch(() => {}).finally(() => setPending(null));
-    }} /></label>;
 }
 
 function CellControl({ row, property, onEdit, onToggle, onOpen, compact }: {
@@ -675,7 +665,7 @@ export function DatabaseView({ embedded, positionKey, notebookId, id, config, en
     {(view.type === 'calendar' || (view.type === 'timeline' && !date)) && (date ? <DatabaseCalendar key={view.id}
       positionKey={positionKey && [positionKey, id, view.id, 'calendar'].join(':')} rows={rows} property={date}
       fields={cardFields.filter(property => property.type !== 'icon')} icon={cardFields.some(property => property.type === 'icon')}
-      onOpen={onOpen} onCreate={embedded?.readOnly ? undefined : createOn} onMove={embedded?.readOnly ? undefined : (id, value) => changeValue(id, date, value)} />
+      onOpen={onOpen} onToggle={changeValue} onCreate={embedded?.readOnly ? undefined : createOn} onMove={embedded?.readOnly ? undefined : (id, value) => changeValue(id, date, value)} />
       : <div className="db-table-message"><Button className="db-action" onClick={() => {
         void onConfig(current => calendarDate(view, current.properties) ? current : {
           ...current, properties: [...current.properties, makeProperty('date', t("Data"))],

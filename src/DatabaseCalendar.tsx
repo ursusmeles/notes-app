@@ -7,7 +7,7 @@ import {
 } from '@dnd-kit/core';
 import { CalendarDays, List, ChevronLeft, ChevronRight, GripVertical, Plus, Square, SquareCheck } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CellValue } from './DatabaseCells';
+import { CellValue, CheckboxCell } from './DatabaseCells';
 import { readCell, type Property, type Row } from './databaseModel';
 import { NoteIcon, noteIcon } from './NoteIcon';
 import { noteTitle } from './noteModel';
@@ -57,8 +57,15 @@ const calendarKeyboardCoordinates: KeyboardCoordinateGetter = (event, { context,
   };
 };
 
-function CalendarCard({ row, day, icon, fields, onOpen, movable, agendaDate }: {
-  row: Row; day: number; agendaDate?: string; icon: boolean; fields: Property[]; onOpen?: (id: string) => void; movable: boolean;
+type CardOptions = {
+  icon: boolean;
+  fields: Property[];
+  onOpen?: (id: string) => void;
+  onToggle?: (id: string, property: Property, checked: boolean) => Promise<void>;
+};
+
+function CalendarCard({ row, day, icon, fields, onOpen, onToggle, movable, agendaDate }: CardOptions & {
+  row: Row; day: number; agendaDate?: string; movable: boolean;
 }) {
   const marker = useEntryMarker();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
@@ -71,7 +78,10 @@ function CalendarCard({ row, day, icon, fields, onOpen, movable, agendaDate }: {
     if (property.id === agendaDate && (typeof value !== 'string' || !value.includes('T'))) return [];
     return value == null || value === '' || (Array.isArray(value) && !value.length) ? [] : [{ property, value }];
   });
-  return <article ref={setNodeRef} className="db-calendar-card" {...(onOpen && marker(row.note.id))} data-dragging={isDragging || undefined}>
+  const checks = values.filter(({ property }) => property.type === 'checkbox');
+  const complete = checks.length > 0 && checks.every(({ value }) => value === true);
+  return <article ref={setNodeRef} className="db-calendar-card" {...(onOpen && marker(row.note.id))}
+    data-complete={complete || undefined} data-dragging={isDragging || undefined}>
     <div className="db-calendar-card-title">
       {onOpen ? <Button className="db-calendar-open" data-note-open-id={row.note.id} title={title} aria-label={t("Otwórz: {0}", title)}
         onMouseDown={event => listeners?.onMouseDown?.(event)} onClick={() => onOpen(row.note.id)}>
@@ -83,18 +93,22 @@ function CalendarCard({ row, day, icon, fields, onOpen, movable, agendaDate }: {
     {values.length > 0 && <div className="db-calendar-details">
       {values.map(({ property, value }) => <div key={property.id} className="db-calendar-value" data-type={property.type} title={property.name}>
         {property.id === agendaDate && typeof value === 'string' ? <time dateTime={value}>{value.slice(11, 16)}</time> :
-          property.type === 'checkbox' ? <>
-          {value === true ? <SquareCheck size={14} aria-label={t("Zaznaczone")} /> : <Square size={14} aria-label={t("Niezaznaczone")} />}
-          <span className="db-ellipsize">{property.name}</span>
-        </> : <CellValue property={property} value={value} readOnly={!onOpen} />}
+          property.type !== 'checkbox' ? <CellValue property={property} value={value} readOnly={!onOpen} /> :
+          onToggle ? <CheckboxCell label={property.name + ': ' + title} checked={value === true}
+            onChange={checked => onToggle(row.note.id, property, checked)}>
+            <span className="db-ellipsize">{property.name}</span>
+          </CheckboxCell> : <>
+            {value === true ? <SquareCheck size={14} aria-label={t("Zaznaczone")} /> : <Square size={14} aria-label={t("Niezaznaczone")} />}
+            <span className="db-ellipsize">{property.name}</span>
+          </>}
       </div>)}
     </div>}
   </article>;
 }
 
-function CalendarDay({ day, weekend, today, rows, icon, fields, onCreate, onOpen, movable }: {
-  day: number; weekend: boolean; today: boolean; rows?: Row[]; icon: boolean; fields: Property[];
-  onCreate?: (date: string) => void; onOpen?: (id: string) => void; movable: boolean;
+function CalendarDay({ day, weekend, today, rows, onCreate, movable, ...card }: CardOptions & {
+  day: number; weekend: boolean; today: boolean; rows?: Row[];
+  onCreate?: (date: string) => void; movable: boolean;
 }) {
   const key = dateKey(day);
   const date = dateOf(day).getUTCDate();
@@ -109,7 +123,7 @@ function CalendarDay({ day, weekend, today, rows, icon, fields, onCreate, onOpen
       {onCreate && <Button className="db-square db-calendar-add" aria-label={t("Nowy wpis: {0}", label)} title={t("Dodaj wpis")}
         onClick={() => onCreate(key)}><Plus size={15} aria-hidden="true" /></Button>}
     </div>
-    {rows?.map(row => <CalendarCard key={row.note.id} row={row} day={day} icon={icon} fields={fields} onOpen={onOpen} movable={movable} />)}
+    {rows?.map(row => <CalendarCard key={row.note.id} row={row} day={day} {...card} movable={movable} />)}
   </div>;
 }
 
@@ -136,8 +150,8 @@ function savedDay(key: string | undefined, today: number) {
   return today;
 }
 
-export function DatabaseCalendar({ positionKey, rows, property, fields, icon, onOpen, onCreate, onMove }: {
-  positionKey?: string; rows: Row[]; property: Property; fields: Property[]; icon: boolean; onOpen?: (id: string) => void;
+export function DatabaseCalendar({ positionKey, rows, property, onCreate, onMove, ...card }: CardOptions & {
+  positionKey?: string; rows: Row[]; property: Property;
   onCreate?: (date: string) => void; onMove?: (id: string, value: string) => void | Promise<void>;
 }) {
   const landing = useLanding();
@@ -262,8 +276,7 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
   const undated = unscheduled.length > 0 && <section className="db-unscheduled" aria-label={t("Bez ustalonej daty")}>
     <h3>{t("Bez ustalonej daty")} <span>{unscheduled.length}</span></h3>
     <div className="db-unscheduled-cards">
-      {unscheduled.map(row => <CalendarCard key={row.note.id} row={row} day={selected}
-        icon={icon} fields={fields} onOpen={onOpen} movable={!!onMove} />)}
+      {unscheduled.map(row => <CalendarCard key={row.note.id} row={row} day={selected} {...card} movable={!!onMove} />)}
     </div>
   </section>;
   const [shown, setShown] = useState(14);
@@ -329,8 +342,8 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
                 aria-label={t("Nowy wpis: {0}", labelOf(day))}><Plus size={16} /></Button>}
             </div>
             {!items.length && <span className="agenda-empty">{t("Brak wpisów")}</span>}
-            {items.map(row => <CalendarCard key={row.note.id} agendaDate={property.id} row={row} day={day} icon={icon} fields={fields}
-              onOpen={onOpen} movable={!!onMove} />)}
+            {items.map(row => <CalendarCard key={row.note.id} agendaDate={property.id} row={row} day={day}
+              {...card} movable={!!onMove} />)}
           </section>;
         })}
       </div>
@@ -351,7 +364,7 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
                 {weekDays.map(offset => {
                   const day = week + offset;
                   return <CalendarDay key={day} day={day} weekend={offset >= 5} today={day === today} rows={grouped.get(dateKey(day))}
-                    fields={fields} icon={icon} onCreate={onCreate} onOpen={onOpen} movable={Boolean(onMove)} />;
+                    {...card} onCreate={onCreate} movable={Boolean(onMove)} />;
                 })}
               </div>;
             })}
@@ -360,7 +373,7 @@ export function DatabaseCalendar({ positionKey, rows, property, fields, icon, on
       </div>
     </div>}
     <DragOverlay dropAnimation={landing.land}>{dragged && <div className="db-card db-drag-preview">
-      {icon && <NoteIcon value={noteIcon(dragged.note)} size={15} />}{noteTitle(dragged.note)}
+      {card.icon && <NoteIcon value={noteIcon(dragged.note)} size={15} />}{noteTitle(dragged.note)}
     </div>}</DragOverlay>
   </DndContext>;
 }

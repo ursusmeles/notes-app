@@ -67,7 +67,7 @@ In prose, `--` becomes an em dash and a spaced hyphen becomes an en dash. Notes 
 
 Tap the icon beside the title to search for an emoji or choose a line icon. Open the note’s three-dot menu for the following options.
 
-- **Add cover** opens **Illustrations** with 13 offline covers. Choose **File** to upload an image or **Unsplash** to search photos if your server supports it. Drag the preview to frame the cover, then choose **Save**.
+- **Add cover** opens **Illustrations** with 13 offline covers. Choose **File** to upload an image or **Unsplash** to search photos if your server supports it. Click an existing cover to change it. To adjust the crop, hover over the cover and choose **Change crop**, or tap the crop icon on a touchscreen. Drag the image, then choose **Save** or **Cancel**.
 - **Use Geist Mono** or **Use Geist Sans** changes the font for this note. Code stays in monospace.
 - **Copy as** lets you choose **Markdown** or **Plain text**.
 - **Reading mode** hides editing controls. Checklists and toggles stay interactive. Choose **Edit** to resume writing.
@@ -115,7 +115,9 @@ Open the parent note’s three-dot menu and choose **Turn into a database**. Its
 
 **Table** and **List** can group entries. In **Board**, drag cards across columns or edit the subgroup field to change sections. **Gallery** uses the note cover or first image. **Timeline** plots entries between two dates.
 
-In **Calendar**, entries without a date appear under **Unscheduled**. Drag one onto a day to set the date. On a phone, press and hold its grip and drag it to the week strip.
+In **Calendar**, tick or clear checkboxes on a card. It turns grey when every visible checkbox is ticked.
+
+Entries without a date appear under **Unscheduled**. Drag one onto a day to set the date. On a phone, press and hold its grip and drag it to the week strip.
 
 **Relation** links entries across databases in the same notebook. **Rollup** can count linked entries, calculate totals or averages, find minimums or maximums, and report checkbox completion. A rollup cannot use another rollup as its input.
 

@@ -2,6 +2,11 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.3 · 18 December 2026 · Web
+
+- Tick or clear checkboxes directly on calendar cards. Cards turn grey when all visible boxes are checked.
+- Click a cover to change it, or choose **Change crop** to drag the image into position on the note.
+
 ## 1.6.2 · 18 December 2026 · Web
 
 - [Local Markdown folders](docs/guide.md#edit-local-markdown-files) follow nested notes. Move files or folders within a notebook to rearrange notes in the app.

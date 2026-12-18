@@ -562,6 +562,7 @@ export const english: Readonly<Record<string, string>> = {
   "Zmień ikonę notatki": "Change note icon",
   "Zmień klucz": "Change key",
   "Zmień kolor: {0}": "Change colour: {0}",
+  "Zmień kadr": "Change crop",
   "Zmień link": "Change link",
   "Zmień na": "Turn into",
   "Zmień nazwę": "Rename",

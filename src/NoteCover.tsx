@@ -1,6 +1,6 @@
 import { t } from './language';
-import { ImagePlus, Search } from 'lucide-react';
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { Crop, ImagePlus, Search } from 'lucide-react';
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from 'react';
 import { DatabaseDialog } from './DatabaseCells';
 import { embedImage, imageDataUrl, imageFileTypes } from './embeddedImages';
 import { centeredCover, registerCoverSelection, searchCovers, type Cover, type CoverPhoto, type CoverPosition } from './coverModel';
@@ -37,7 +37,59 @@ function Credit({ author, authorUrl }: { author: string; authorUrl: string }) {
   </figcaption>;
 }
 
-export function NoteCover({ cover, onCrop }: { cover: Cover; onCrop?: (position: CoverPosition) => void }) {
+export function EditableCover({ cover, onOpen, onSave }: {
+  cover: Cover; onOpen: () => void; onSave: (cover: Cover) => Promise<boolean>;
+}) {
+  const [position, setPosition] = useState<CoverPosition>();
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const cropping = !!position;
+
+  useEffect(() => {
+    if (cropping) frame.current?.focus({ preventScroll: true });
+  }, [cropping]);
+
+  function finish() {
+    setPosition(undefined);
+    setFailed(false);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  }
+
+  async function save() {
+    if (!position || saving) return;
+    if (position.x === cover.x && position.y === cover.y) { finish(); return; }
+    setSaving(true);
+    setFailed(false);
+    try {
+      if (await onSave({ ...cover, ...position })) finish();
+      else setFailed(true);
+    } catch { setFailed(true); }
+    finally { setSaving(false); }
+  }
+
+  return <NoteCover cover={position ? { ...cover, ...position } : cover} frameRef={frame}
+    onCrop={cropping && !saving ? setPosition : undefined}
+    onCancel={cropping ? () => { if (!saving) finish(); } : undefined}>
+    {!cropping && <button type="button" className="cover-open" aria-label={t("Zmień okładkę")} onClick={onOpen} />}
+    <div className="cover-actions" data-cropping={cropping || undefined}>
+      {cropping ? <>
+        <Button className="db-action" disabled={saving} onClick={finish}>{t("Anuluj")}</Button>
+        <Button className="db-action db-primary" disabled={saving} onClick={() => void save()}>{t("Zapisz")}</Button>
+      </> : <Button ref={trigger} className="db-action" aria-label={t("Zmień kadr")}
+        onClick={() => setPosition({ x: cover.x, y: cover.y })}>
+        <Crop size={14} aria-hidden="true" /><span>{t("Zmień kadr")}</span>
+      </Button>}
+    </div>
+    {failed && <span className="cover-error" role="alert">{t("Nie udało się zapisać okładki. Spróbuj ponownie.")}</span>}
+  </NoteCover>;
+}
+
+export function NoteCover({ cover, onCrop, frameRef, onCancel, children }: {
+  cover: Cover; onCrop?: (position: CoverPosition) => void; frameRef?: Ref<HTMLDivElement>;
+  onCancel?: () => void; children?: ReactNode;
+}) {
   const image = useRef<HTMLImageElement>(null);
   const drag = useRef<{ id: number; origin: CoverPosition; pointer: CoverPosition; overflow: CoverPosition } | null>(null);
   const [unavailable, setUnavailable] = useState('');
@@ -68,8 +120,11 @@ export function NoteCover({ cover, onCrop }: { cover: Cover; onCrop?: (position:
     if (drag.current?.id === event.pointerId) drag.current = null;
   }
 
-  return <figure className="note-cover" style={credit?.color ? { backgroundColor: credit.color } : undefined}>
-    <div className="cover-frame" data-crop={onCrop ? '' : undefined}
+  return <figure className="note-cover" style={credit?.color ? { backgroundColor: credit.color } : undefined}
+    onKeyDown={event => {
+      if (onCancel && event.key === 'Escape') { event.preventDefault(); onCancel(); }
+    }}>
+    <div ref={frameRef} className="cover-frame" data-crop={onCrop ? '' : undefined}
       tabIndex={onCrop ? 0 : undefined} aria-label={onCrop ? t("Kadruj okładkę strzałkami lub przeciągając obraz") : undefined}
       onPointerDown={start} onPointerMove={move} onLostPointerCapture={stop}
       onKeyDown={event => {
@@ -87,6 +142,7 @@ export function NoteCover({ cover, onCrop }: { cover: Cover; onCrop?: (position:
         hidden={unavailable === cover.image} onError={() => setUnavailable(cover.image)}
         style={{ objectPosition: `${cover.x}% ${cover.y}%` }} />
     </div>
+    {children}
     {credit && <Credit author={credit.author} authorUrl={credit.authorUrl} />}
   </figure>;
 }
