@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import 'open-props/easings';
-import { checkAndroidUpdate } from './androidUpdates';
+import { startAndroidUpdates } from './androidUpdates';
 import { NotesApp } from './NotesApp';
 import { shareRoute } from './noteSharing';
 import type { Demo } from './demo/Demo';
@@ -41,10 +41,7 @@ void initializeLanguage().then(async () => {
     }
   }
   root.render(<App demo={demo} />);
-  if (Capacitor.getPlatform() === 'android') {
-    checkAndroidUpdate();
-    window.addEventListener('online', checkAndroidUpdate);
-  }
+  startAndroidUpdates();
 
   if (import.meta.env.PROD && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
     void navigator.serviceWorker.register('/service-worker.js').catch(console.error);

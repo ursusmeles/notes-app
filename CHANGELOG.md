@@ -2,6 +2,11 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.5 · 18 December 2026 · Android and server
+
+- Android checks GitHub Releases once a day while you use Notes. Tap **Notes → Check for updates** in the sidebar to check sooner. Downloads start only when you tap the update.
+- The sync server no longer distributes APKs. Install [1.6.5](https://github.com/ursusmeles/notes-app/releases/tag/v1.6.5) manually to switch to GitHub updates.
+
 ## 1.6.4 · 18 December 2026 · Web and Android
 
 - The [Android app](https://github.com/ursusmeles/notes-app/releases/tag/v1.6.4) can sync local Markdown files, check off tasks on calendar cards and reposition covers in place.

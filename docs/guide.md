@@ -10,7 +10,9 @@ To switch to English, open **Notes** at the top of the sidebar and choose **Lang
 
 [Download the signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk), open it and follow the installation prompts. Tap **New** to write your first note. Press and hold the app icon for **New note**, **New task**, **Search** or **Today’s note**.
 
-Export local notebooks before uninstalling. If you [build your own APK](development.md#build-android-locally), use the same signing certificate for each update.
+From 1.6.5, Notes checks GitHub for a stable release once a day while the app is open and online. To check now, open the sidebar and tap **Notes → Check for updates**. Tap **Download Notes** in the sidebar and confirm installation in Android. The app verifies the download and signing certificate first. GitHub receives the update request. Your notes, server address and access keys stay out of it.
+
+Older versions need one manual download. Keep the existing app installed. If Android offers **Update**, accept it. If it offers a separate installation or reports a signing conflict, [export local notebooks](#sync-share-and-export) before switching. Reconnect synced notebooks in the new app and verify your data before removing the old one.
 
 ### Install the desktop app
 

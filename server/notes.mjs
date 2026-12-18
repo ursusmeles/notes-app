@@ -1,7 +1,6 @@
-import { createReadStream, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
-import { publishedAndroidRelease, publishAndroidRelease } from './androidReleases.mjs';
 import { receiveAttachment, sendAttachment } from './attachments.mjs';
 import { attachmentLimit } from '../shared/attachments.mjs';
 import { notebookArchiveLimit } from '../shared/notebookArchive.mjs';
@@ -11,7 +10,6 @@ import { searchPhotos, trackCover } from './unsplash.mjs';
 import { serveDemo } from './staticDemo.mjs';
 
 const directory = resolve(process.env.NOTES_DATA || 'data');
-const releases = resolve(directory, 'android-updates');
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const store = openStore(resolve(directory, 'notes.sqlite'));
 
@@ -27,25 +25,16 @@ async function jsonBody(req, max) {
   try { return JSON.parse(Buffer.concat(chunks).toString()); }
   catch { throw new RequestError(400, 'Invalid JSON'); }
 }
-const [command, name, versionName, revision] = process.argv.slice(2);
+const [command, name] = process.argv.slice(2);
 if (command) {
   try {
-    if (command === 'publish-android') {
-      if (!/^[a-f0-9]{40,64}$/.test(revision) || readFileSync('dist/revision.txt', 'utf8').trim() !== revision) {
-        throw new Error('The deployment does not match the Android release commit');
-      }
-      const metadata = await publishAndroidRelease(releases, Number(name), versionName, process.stdin);
-      console.log(`Android update ${metadata.versionName} published`);
-    } else {
-      const notebooks = openNotebooks(directory, store);
-      try {
-        if (command === 'notebook-creation-key') console.log(notebooks.replaceCreationKey());
-        else if (!['pair', 'revoke'].includes(command) || !name?.trim()) throw new Error('Use pair NAME or revoke NAME');
-        else if (command === 'pair') console.log(notebooks.pairLegacy(name.trim()));
-        else console.log(notebooks.revokeLegacy(name.trim()) ? 'Device revoked.' : 'Unknown device.');
-      }
-      finally { notebooks.close(); }
-    }
+    const notebooks = openNotebooks(directory, store);
+    try {
+      if (command === 'notebook-creation-key') console.log(notebooks.replaceCreationKey());
+      else if (!['pair', 'revoke'].includes(command) || !name?.trim()) throw new Error('Use pair NAME or revoke NAME');
+      else if (command === 'pair') console.log(notebooks.pairLegacy(name.trim()));
+      else console.log(notebooks.revokeLegacy(name.trim()) ? 'Device revoked.' : 'Unknown device.');
+    } finally { notebooks.close(); }
   } finally { store.close(); }
 } else {
   const notebooks = openNotebooks(directory, store);
@@ -97,17 +86,6 @@ if (command) {
         if (req.headers['content-type'] !== 'application/octet-stream') return reply(415);
         await receiveAttachment(files, attachment[1], req);
         return reply(204);
-      }
-      const download = /^\/api\/android-update\/([1-9]\d{0,9})\/([a-f0-9]{64})\.apk$/.exec(req.url);
-      if (req.url === '/api/android-update' || download) {
-        if (!notebooks.authorize(bearer(req))) return reply(401);
-        if (req.method !== 'GET') return reply(405);
-        const release = await publishedAndroidRelease(releases, download ? Number(download[1]) : undefined);
-        if (!download) return release ? reply(200, release.metadata) : reply(204);
-        if (!release || release.metadata.sha256 !== download[2]) return reply(404);
-        res.writeHead(200, { 'Content-Type': 'application/vnd.android.package-archive',
-          'Content-Length': release.metadata.bytes });
-        return createReadStream(release.apk).on('error', () => res.destroy()).pipe(res);
       }
       const delta = req.url === '/api/sync-v4';
       const coverSync = delta || req.url === '/api/sync-v3';

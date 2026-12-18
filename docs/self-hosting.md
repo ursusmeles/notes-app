@@ -70,4 +70,4 @@ docker compose up -d --build
 curl -fsS http://127.0.0.1:18765/health
 ```
 
-Close all web tabs and installed app windows and reopen the web app online. For Android, download the [latest signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk) and install it over the previous public release. Export local notebooks before uninstalling or switching between differently signed builds.
+Close all web tabs and installed app windows and reopen the web app online. Android updates come directly from GitHub Releases. On versions before 1.6.5, install the [latest signed APK](https://github.com/ursusmeles/notes-app/releases/latest/download/Notes.apk) manually. See [Android installation and updates](guide.md#use-the-android-app) if you are switching builds.

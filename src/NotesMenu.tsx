@@ -1,5 +1,6 @@
 import { Languages, SunMoon } from 'lucide-react';
 import { useId, useRef, useSyncExternalStore } from 'react';
+import { CheckForUpdates } from './androidUpdates';
 import { version } from '../package.json';
 import { currentLanguagePreference, setLanguage, t, type LanguagePreference } from './language';
 import { currentTheme, setTheme, subscribeTheme, themeLabels, type Theme } from './theme';
@@ -43,6 +44,7 @@ export function NotesMenu({ headingId, options, toggle, configure }: { headingId
       </label>)}
       {options.daily && <button className="daily-options" onClick={()=>{menu.current?.hidePopover();configure();}}>
         {t("Ustawienia notatek dziennych…")}</button>}
+      <CheckForUpdates onAvailable={() => menu.current?.hidePopover()} />
       <p className="notes-menu-version">{t("Wersja")} {version}</p>
     </div>
   </>;

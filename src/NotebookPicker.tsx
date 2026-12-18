@@ -3,7 +3,6 @@ import { Clipboard } from '@capacitor/clipboard';
 import { BookOpen, Check, Download, Ellipsis, FolderOpen, KeyRound, Plus, Shield, Upload } from 'lucide-react';
 import { useState } from 'react';
 import type { NotebookArchive } from '../shared/notebookArchive.mjs';
-import { checkAndroidUpdate } from './androidUpdates';
 import { DatabaseDialog } from './DatabaseCells';
 import { canImportFolder } from './folderAccess';
 import { pickPortableFolder } from './portableFolder';
@@ -83,7 +82,6 @@ export function NotebookPicker({ notebooks, activeId, server, recoverable, syncS
         onClose();
         return;
       }
-      if (panel === 'create' || panel === 'join') checkAndroidUpdate();
       if (panel === 'rename' && target) await renameNotebook(target, name.trim());
       if (panel === 'remove' && target) removeNotebook(target.id);
       show(panel === 'rename' ? 'manage' : null);

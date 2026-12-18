@@ -85,4 +85,6 @@ Keep the versions in `package.json`, `package-lock.json` and `android/app/build.
 
 The public app ID is `pl.helio62.notes`. Android requires a matching certificate to update an installed package. For an independent build that can coexist with the public app, change the application ID in Gradle and Capacitor and update the launcher shortcut targets. Back up your signing key securely.
 
-A web deployment uses the [self-hosting instructions](self-hosting.md). The web service and APK can be updated independently.
+Publish the signed file as `Notes.apk` alongside `Notes.apk.sha256` on a stable GitHub release tagged `vMAJOR.MINOR.PATCH`. Mark it latest when the assets are ready. The Android updater compares numeric tag components and uses the APK size and SHA-256 digest from GitHub. It also checks the downloaded package name, version name, increasing version code and installed signing certificate before opening the Android installer.
+
+The [release client](../android/app/src/main/java/pl/helio62/notes/GitHubRelease.java) points to the official repository. Independent distributors should set their own repository before building. Web and sync deployments follow the [self-hosting instructions](self-hosting.md).

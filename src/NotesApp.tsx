@@ -28,6 +28,7 @@ import { NoteContextMenu, type NoteMenuAction, type NoteMenuTarget } from './Not
 import { preferredConnection, readRegistry, recoverableNotebooks, refreshNotebook, registryKey, type Notebook } from './notebooks';
 import type { NoteEditorHandle } from './NoteEditor';
 import type { DraftResult } from './draft';
+import { AndroidUpdateNotice } from './androidUpdates';
 import { NotesMenu } from './NotesMenu';
 import { NotePreview, NoteSearch, SearchTrigger } from './NoteSearch';
 import { NoteTabs } from './NoteTabs';
@@ -1050,6 +1051,7 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
         onMenu={openMenu} onRearrange={cancelSwipe} /> : null}
     </div>
     <footer className="archive-divider">
+      <AndroidUpdateNotice />
       {notebook && <SearchTrigger disabled={notes === null} onClick={showSearch} />}
       <div className="notebook-row">
         <Button className="note-row" aria-haspopup="dialog" aria-label={demo ? t("Demo · Zapisano lokalnie") : notebook ? t("Zmień notes — ") + notebook.name : t("Otwórz listę notesów")}

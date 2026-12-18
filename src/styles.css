@@ -189,6 +189,7 @@ dialog[data-leaving] { pointer-events: none; }
 }
 .notes-menu-options label:is(:hover, :focus-within) > span { background: var(--hover); }
 .notes-menu-options input:checked + span { background: var(--selected); color: var(--text); font-weight: 600; }
+.notes-menu .update-check .button-face { font-size: 13px; color: var(--muted); }
 .notes-menu-version {
   margin: var(--space-1) 0 0;
   padding: var(--space-2);
@@ -692,6 +693,7 @@ textarea.note-title {
 .archive-divider .note-row > .button-face { min-block-size: 35px; grid-template-columns: 16px minmax(0, 1fr) max-content; gap: 7px; }
 .archive-divider .note-row-title { color: var(--muted); font-size: 13px; }
 .notebook-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-inline-end: var(--space-1); }
+.archive-divider .update-notice :is(.note-row-title, svg) { color: var(--accent-text); }
 .notebook-row .note-row { min-inline-size: 0; }
 .notebook-sync > .button-face { min-width: 35px; min-height: 35px; }
 .notebook-sync svg { transform-origin: center; }
