@@ -30,7 +30,9 @@ Notes saves local notebooks in your Edge profile. [Export them](#sync-share-and-
 
 Notes checks the folder while open and when you return. Offline edits sync with your server when you reconnect. If both copies changed, Notes keeps a recovered copy. Delete notes in Notes. Missing files are recreated. Disconnecting leaves the files on your device.
 
-The files contain titles and Markdown. Notebooks keep the hierarchy, database settings, covers and attachments. Use [Export](#sync-share-and-export) for a full backup.
+On desktop, Notes organises existing files into folders on the first sync. A parent note lives in `Projects/Projects.md` and its child in `Projects/Client.md`. Move a file or a whole note folder between Notes folders in the same notebook to move it in the app. Moving into or out of a database changes which entries it shows. Leave the hidden `.notes-…` files in place.
+
+Markdown files contain titles and text. Use [Export](#sync-share-and-export) to back up database settings, covers and attachments too.
 
 ### Keep your demo notes
 

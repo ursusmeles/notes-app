@@ -2,6 +2,10 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.2 · 18 December 2026 · Web
+
+- [Local Markdown folders](docs/guide.md#edit-local-markdown-files) follow nested notes. Move files or folders within a notebook to rearrange notes in the app.
+
 ## 1.6.1 · 18 December 2026 · Web
 
 - Dropped tasks join the last checklist even when either list has custom settings. The destination keeps its own settings.

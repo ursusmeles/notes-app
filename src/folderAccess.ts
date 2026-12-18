@@ -4,6 +4,8 @@ export type Entry = { name: string; directory: boolean; size?: number; modified?
 export interface Folder {
   list(directory: string, create?: boolean): Promise<Entry[]>;
   read(directory: string, name: string): Promise<string>;
+  // Only for providers with a non-recursive, empty-directory operation.
+  removeEmpty?(directory: string): Promise<void>;
   // null means the path must be unused. Only remove a file we have just verified.
   replace(directory: string, name: string, expected: string | null, data: string | null): Promise<void>;
 }
@@ -77,7 +79,19 @@ export async function openFolder(): Promise<Folder | undefined> {
 }
 
 export function browserFolder(root: FileSystemDirectoryHandle): Folder {
-  const child = (directory: string, create = false) => root.getDirectoryHandle(directory, {create});
+  // Handles are local to one scan and resolved only through the granted root.
+  const handles = new Map<string, FileSystemDirectoryHandle>();
+  async function child(directory: string, create = false): Promise<FileSystemDirectoryHandle> {
+    const cached = handles.get(directory);
+    if (cached) return cached;
+    const at = directory.lastIndexOf('/');
+    const name = directory.slice(at + 1);
+    if (!name || name === '.' || name === '..' || name.includes('\\')) throw new Error('Invalid folder name');
+    const parent = at < 0 ? root : await child(directory.slice(0, at));
+    const handle = await parent.getDirectoryHandle(name, {create});
+    handles.set(directory, handle);
+    return handle;
+  }
   async function text(handle: FileSystemFileHandle) {
     const file = await handle.getFile();
     if (file.size > 16 * 1024 * 1024) throw new Error('Large Markdown file');
@@ -85,6 +99,7 @@ export function browserFolder(root: FileSystemDirectoryHandle): Folder {
   }
   return {
     async list(directory, create = false) {
+      if (!directory) handles.clear();
       const dir = directory ? await child(directory, create) : root;
       const entries: Entry[] = [];
       const files: FileSystemFileHandle[] = [];
@@ -99,6 +114,12 @@ export function browserFolder(root: FileSystemDirectoryHandle): Folder {
         }));
       }
       return entries;
+    },
+    async removeEmpty(directory) {
+      const at = directory.lastIndexOf('/');
+      if (at < 1) throw new Error('Cannot remove a notebook folder');
+      await (await child(directory.slice(0, at))).removeEntry(directory.slice(at + 1), {recursive: false});
+      handles.delete(directory);
     },
     async read(directory, name) {
       return text(await (await child(directory)).getFileHandle(name));

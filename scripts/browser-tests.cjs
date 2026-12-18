@@ -932,7 +932,7 @@ async function run(){
     await server.listen();
     origin=server.resolvedUrls.local[0];
     browser=await chromium.launch({executablePath:process.env.NOTES_CHROME,headless:true});
-    const additions = ['editing','blocks','media','notebook','spacing','typing','relations','layouts','linked','dates','motion','lists','daily','calendar','navigation','workspace','dropNote'].flatMap(name => {
+    const additions = ['editing','blocks','media','notebook','spacing','typing','relations','layouts','linked','dates','motion','lists','daily','calendar','navigation','workspace','markdownTree','dropNote'].flatMap(name => {
       const file='./'+name+'.browser.cjs';
       if(!require('node:fs').existsSync(__dirname+'/'+file)) return [];
       const scenario=require(file);

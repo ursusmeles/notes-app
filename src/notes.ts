@@ -266,8 +266,8 @@ export async function writeNote(notebookId: string, base: Note, note: Note): Pro
   return result;
 }
 
-// The file contains just the title and body. Always take layout, metadata and
-// attachment state from the latest complete record under the normal write lock.
+// Apply file edits and explicit moves under the notebook lock. Preserve the
+// latest metadata even when moving a database entry between parents.
 export async function saveFolderEdit(notebook: string, before: Note | undefined, edit: Note, conflict = false) {
   let saved!: Note;
   const updates: Note[] = [];
@@ -283,6 +283,16 @@ export async function saveFolderEdit(notebook: string, before: Note | undefined,
     const legacy = data?.config?.enabled ? [] : data?.files?.filter(f => !current?.markdown.includes(fileReference(f)));
     const markdown = markdownWithFiles(edit.markdown, legacy ?? []);
     saved = withInlineAttachments({ ...(current ?? edit), updatedAt, title: edit.title, markdown }, current?.markdown);
+    if ((before?.parentId ?? null) !== edit.parentId) {
+      const headers = await listNotes(notebook, undefined, true);
+      const parent = edit.parentId;
+      if (before?.parentId !== current?.parentId || (parent !== null &&
+          (!headers.some(n => n.id === parent) || branchIds(headers, [edit.id]).has(parent)))) {
+        throw new Error('Invalid or stale folder move');
+      }
+      const last = headers.reduce((max, n) => n.parentId === parent ? Math.max(max, n.position) : max, -1);
+      saved = { ...saved, parentId: parent, position: last + 1 };
+    }
     updates.push(saved);
     if (conflict && current) updates.push({ ...current, id: crypto.randomUUID(), parentId: null,
       archivedAt: null, updatedAt, title: current.title + t(" (kopia odzyskana)") });

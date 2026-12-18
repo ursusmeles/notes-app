@@ -26,15 +26,18 @@ module.exports = async ({browser,pageFor,note,read,waitForStorage,shot}) => {
     const [name]=await Array.fromAsync(root.keys());
     const dir=await root.getDirectoryHandle(name);
     window.testDir=dir;
-    window.readFile=async path=>(await (await dir.getFileHandle(path)).getFile()).text();
+    const branch=await dir.getDirectoryHandle('Project');
+    window.readFile=async path=>(await (await branch.getFileHandle(path)).getFile()).text();
     window.writeFile=async (path,raw)=>{
-      const w=await (await dir.getFileHandle(path,{create:true})).createWritable();
+      const target=path==='New.md' ? dir : branch;
+      const w=await (await target.getFileHandle(path,{create:true})).createWritable();
       await w.write(raw);
       await w.close();
     };
-    return (await Array.fromAsync(dir.keys())).filter(n=>n.endsWith('.md')).sort();
+    const names=async folder=>(await Array.fromAsync(folder.keys())).filter(n=>n.endsWith('.md')).sort();
+    return [await names(dir),await names(branch)];
   });
-  assert.deepEqual(files,['Duplicate (2).md','Duplicate.md','Project.md','_CON.md']);
+  assert.deepEqual(files,[['Duplicate.md','_CON.md'],['Duplicate.md','Project.md']]);
   await page.evaluate(async()=>{
     await window.writeFile('Project.md',(await window.readFile('Project.md')).replace('Initial','External edit'));
     await window.writeFile('Duplicate.md',(await window.readFile('Duplicate.md')).replace('In the database','Updated'));
@@ -64,7 +67,7 @@ module.exports = async ({browser,pageFor,note,read,waitForStorage,shot}) => {
   assert.ok((await read(page)).some(n=>n.id!=='1' && n.markdown==='Local conflict'));
   await waitForStorage(page,async()=>{
     const names=await Array.fromAsync(window.testDir.keys());
-    return names.includes('_CON.md') && !names.includes('Duplicate (2).md');
+    return names.includes('_CON.md') && !names.includes('Duplicate.md');
   });
   await page.evaluate(async()=>{
     await window.writeFile('Project.md',(await window.readFile('Project.md')).replace('External conflict','Reopened'));

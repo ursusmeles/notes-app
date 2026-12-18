@@ -33,8 +33,7 @@ public class MarkdownFolderPlugin extends Plugin {
     private static final String[] COLUMNS = { Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME,
         Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED };
     private final Map<String, Uri> directories = new HashMap<>();
-    private final Map<String, Uri> files = new HashMap<>();
-    private String current;
+    private final Map<String, Map<String, Uri>> files = new HashMap<>();
 
     private SharedPreferences settings() {
         return getContext().getSharedPreferences("notes-markdown", Context.MODE_PRIVATE);
@@ -108,27 +107,33 @@ public class MarkdownFolderPlugin extends Plugin {
             Uri tree = Uri.parse(grant);
             Uri root = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
             String dir = call.getString("directory", "");
-            if (!dir.isEmpty() && !valid(dir)) throw new IOException();
             if (call.getMethodName().equals("list")) {
-                if (dir.isEmpty()) directories.clear();
-                else if (call.getBoolean("create", false) && !directories.containsKey(dir)) {
-                    directories.put(dir, create(root, Document.MIME_TYPE_DIR, dir));
+                if (dir.isEmpty()) {
+                    directories.clear();
+                    files.clear();
+                    directories.put("", root);
+                } else if (call.getBoolean("create", false) && !directories.containsKey(dir)) {
+                    int split = dir.lastIndexOf('/');
+                    String name = dir.substring(split + 1);
+                    Uri parent = directories.get(split < 0 ? "" : dir.substring(0, split));
+                    if (!valid(name) || parent == null) throw new IOException();
+                    directories.put(dir, create(parent, Document.MIME_TYPE_DIR, name));
                 }
-                current = dir;
-                files.clear();
-                Uri parent = dir.isEmpty() ? root : directories.get(dir);
+                Uri parent = directories.get(dir);
                 if (parent == null) throw new IOException();
-                call.resolve(new JSObject().put("entries", children(parent, dir.isEmpty())));
+                files.put(dir, new HashMap<>());
+                call.resolve(new JSObject().put("entries", children(parent, dir)));
                 return;
             }
             String name = call.getString("name", "");
-            if (dir.isEmpty() || !dir.equals(current) || !valid(name) ||
+            Map<String, Uri> contents = files.get(dir);
+            if (dir.isEmpty() || contents == null || !valid(name) ||
                 !name.matches("(?i).+\\.md|\\.notes-[0-9a-f]{64}\\.json")) throw new IOException();
-            Uri file = files.get(name);
+            Uri file = contents.get(name);
             if (call.getMethodName().equals("read")) {
                 call.resolve(new JSObject().put("data", text(file)));
             } else {
-                replace(directories.get(dir), name, file, call.getString("expected"), call.getString("data"));
+                replace(directories.get(dir), contents, name, file, call.getString("expected"), call.getString("data"));
                 call.resolve();
             }
         } catch (IOException | RuntimeException error) { call.reject("Cannot access Markdown folder"); }
@@ -136,7 +141,7 @@ public class MarkdownFolderPlugin extends Plugin {
 
     // Only resolve document IDs discovered inside the granted tree. A single
     // directory query supplies names, sizes and times for every note.
-    private JSArray children(Uri parent, boolean root) throws IOException {
+    private JSArray children(Uri parent, String dir) throws IOException {
         JSArray result = new JSArray();
         Uri list = DocumentsContract.buildChildDocumentsUriUsingTree(parent, DocumentsContract.getDocumentId(parent));
         try (Cursor cursor = resolver().query(list, COLUMNS, null, null, null)) {
@@ -146,8 +151,8 @@ public class MarkdownFolderPlugin extends Plugin {
                 boolean directory = Document.MIME_TYPE_DIR.equals(cursor.getString(2));
                 Uri child = DocumentsContract.buildDocumentUriUsingTree(parent, cursor.getString(0));
                 if (name == null || !valid(name)) continue;
-                if (root && directory) directories.put(name, child);
-                if (!root && !directory && files.put(name, child) != null) throw new IOException();
+                if (directory) directories.put(dir.isEmpty() ? name : dir + "/" + name, child);
+                else if (!dir.isEmpty() && files.get(dir).put(name, child) != null) throw new IOException();
                 result.put(new JSObject().put("name", name).put("directory", directory)
                     .put("size", cursor.getLong(3)).put("modified", cursor.getLong(4)));
             }
@@ -183,12 +188,12 @@ public class MarkdownFolderPlugin extends Plugin {
         return uri;
     }
 
-    private void replace(Uri parent, String name, Uri file, String expected, String data) throws IOException {
+    private void replace(Uri parent, Map<String, Uri> contents, String name, Uri file, String expected, String data) throws IOException {
         if ((file == null) != (expected == null)) throw new IOException();
         if (data == null) {
             if (expected == null || !name.endsWith(".md") || !expected.equals(text(file)) ||
                 !DocumentsContract.deleteDocument(resolver(), file)) throw new IOException();
-            files.remove(name);
+            contents.remove(name);
             return;
         }
         // Never truncate the original. Verify the staged bytes, then swap names.
@@ -208,7 +213,7 @@ public class MarkdownFolderPlugin extends Plugin {
             }
             Uri saved = named(DocumentsContract.renameDocument(resolver(), staged, name), name);
             staged = null;
-            files.put(name, saved);
+            contents.put(name, saved);
         } finally {
             if (staged != null) {
                 if (backup != null) DocumentsContract.renameDocument(resolver(), backup, name);

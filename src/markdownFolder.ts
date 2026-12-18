@@ -1,25 +1,21 @@
 import { folderState, type Entry, type Folder } from './folderAccess';
-import { listNotes, saveFolderEdit } from './notes';
+import { hydrate, listNotes, saveFolderEdit } from './notes';
+import { basename, lower, safe, scanTree, type MarkdownTree } from './markdownTree';
 import type { Notebook } from './notebooks';
 import type { Note } from './noteModel';
 
 type Baseline = {
   id: string; path: string; title: string; body: string; raw: string; updatedAt: number;
+  // Absent on the old flat layout. Its file locations never imply a move.
+  parentId?: string | null;
   size?: number; modified?: number; checked: number;
 };
 type Disk = { entry: Entry; raw: string; id?: string; title?: string; markdown: string };
 export type Report = { changed: boolean; errors: number; conflicts: number };
-const lower = (s: string) => s.normalize('NFC').toLowerCase();
 
 async function digest(text: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('');
-}
-
-function safe(name: string) {
-  const clean = Array.from(name.normalize('NFC').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').trim())
-    .slice(0, 55).join('').replace(/^[. ]+|[. ]+$/g, '') || 'Untitled';
-  return /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(clean) ? '_' + clean : clean;
 }
 
 function available(name: string, suffix: string, used: Set<string>) {
@@ -47,7 +43,7 @@ async function directoryFor(root: Folder, notebook: Notebook) {
     const instance = JSON.parse(await root.read(dir.name, marker)).instance;
     if (typeof instance !== 'string' || !/^[a-f0-9-]{36}$/.test(instance)) throw new Error('Invalid marker');
     if (dir.name !== previous) await folderState(marker, dir.name);
-    return { dir: dir.name, files, key: owner + '/' + instance };
+    return { dir: dir.name, files, marker, instance, key: owner + '/' + instance };
   }
   const dir = available(name, '', new Set(entries.map(e => lower(e.name))));
   const files = await root.list(dir, true);
@@ -55,14 +51,14 @@ async function directoryFor(root: Folder, notebook: Notebook) {
   const instance = crypto.randomUUID();
   await root.replace(dir, marker, null, JSON.stringify({instance}));
   await folderState(marker, dir);
-  return { dir, files, key: owner + '/' + instance };
+  return { dir, files, marker, instance, key: owner + '/' + instance };
 }
 
 const format = (n: Note) => '---\nnotes-id: ' + JSON.stringify(n.id) + '\ntitle: ' + JSON.stringify(n.title) + '\n---\n' + n.markdown;
 const body = (s: string) => s.replace(/\r\n?/g, '\n');
 
-async function load(root: Folder, dir: string, entry: Entry): Promise<Disk> {
-  const raw = await root.read(dir, entry.name);
+async function load(tree: MarkdownTree, entry: Entry): Promise<Disk> {
+  const raw = await tree.read(entry.name);
   const text = body(raw.replace(/^\uFEFF/, ''));
   if (!text.startsWith('---\nnotes-id:')) return { entry, raw, markdown: text };
   const header = /^---\nnotes-id: (.*)\ntitle: (.*)\n---(?:\n|$)/.exec(text);
@@ -74,61 +70,103 @@ async function load(root: Folder, dir: string, entry: Entry): Promise<Disk> {
   return { entry, raw, id, title, markdown: text.slice(header[0].length) };
 }
 
-async function reconcile(notebook: string, note: Note, disk: Disk, base: Baseline | undefined, report: Report) {
+async function reconcile(notebook: string, note: Note, disk: Disk, base: Baseline | undefined, report: Report, tree: MarkdownTree) {
+  // A concurrent move in Notes wins. A folder rename can change a whole
+  // subtree's paths while leaving its immediate parent relationships intact.
+  const moved = base?.parentId !== undefined && base.parentId === note.parentId && base.path !== disk.entry.name;
+  const parentId = moved ? tree.parent(disk.entry.name, note.id) : note.parentId;
   const title = disk.title ?? base?.title ?? note.title;
   const localBody = body(note.markdown);
-  if (title === note.title && disk.markdown === localBody) return note;
+  if (parentId === note.parentId && title === note.title && disk.markdown === localBody) return note;
   const fileTitle = title !== base?.title;
   const fileBody = await digest(disk.markdown) !== base?.body;
   const useBody = fileBody && disk.markdown !== localBody;
   const useTitle = fileTitle && title !== note.title;
-  if (!useTitle && !useBody) return note;
+  if (!useTitle && !useBody && parentId === note.parentId) return note;
   const conflict = (useTitle && note.title !== base?.title) || (useBody && await digest(localBody) !== base?.body);
-  const saved = await saveFolderEdit(notebook, note, { ...note, title: useTitle ? title : note.title,
+  const saved = await saveFolderEdit(notebook, note, { ...note, parentId, title: useTitle ? title : note.title,
     markdown: useBody ? disk.markdown : note.markdown }, conflict);
   report.changed = true;
   if (conflict) report.conflicts++;
   return saved;
 }
 
+type Move = { from: string; to: string; original: string; copy: string };
+
+// The file API cannot atomically move a file on every platform. Keep a single
+// durable receipt until the copy has been checked and the source removed.
+async function moveFile(tree: MarkdownTree, key: string, file: Disk, to: string, data: string) {
+  const from = file.entry.name;
+  await folderState<Move>(key, {from, to, original: await digest(file.raw), copy: await digest(data)});
+  await tree.replace(to, null, data);
+  if (await tree.read(to) !== data) throw new Error('Copy verification failed');
+  await tree.replace(from, file.raw, null);
+  await folderState(key, null);
+}
+
+async function resumeMove(tree: MarkdownTree, key: string) {
+  const move = await folderState<Move>(key);
+  if (!move) return;
+  const {from, to, original, copy} = move;
+  if (tree.files.some(f => f.name === from) && tree.files.some(f => f.name === to)) {
+    const source = await tree.read(from);
+    const target = await tree.read(to);
+    // createWritable can leave an empty destination if the app stops before close.
+    if (!target || await digest(target) === copy) {
+      // If the source changed in the meantime, retry from that edited file.
+      const unchanged = !!target && await digest(source) === original;
+      const path = unchanged ? from : to;
+      await tree.replace(path, unchanged ? source : target, null);
+      tree.files.splice(tree.files.findIndex(f => f.name === path), 1);
+    }
+    // A changed target is left alone. Duplicate identities will stop both
+    // writes below without blocking other notes on subsequent scans.
+  }
+  await folderState(key, null);
+}
+
 // A scan reads headers and directory stats. Hydrate only changed rows, and
 // occasionally recheck bytes for providers with coarse modification times.
 export async function syncFolder(root: Folder, notebook: Notebook, full = false): Promise<Report> {
   const report: Report = { changed: false, errors: 0, conflicts: 0 };
-  const { dir, files, key } = await directoryFor(root, notebook);
+  const { dir, files, key, marker, instance } = await directoryFor(root, notebook);
+  const tree = await scanTree(root, dir, files, marker, instance);
+  const journal = 'moving/' + key;
+  await resumeMove(tree, journal);
   const state = new Map((await folderState<Baseline[]>(key) ?? []).map(b => [b.id, b]));
   const paths = new Map(Array.from(state.values(), b => [b.path, b]));
-  const used = new Set(files.map(e => lower(e.name)));
   const headers = await listNotes(notebook.id, undefined, true);
   const notes = new Map(headers.map(n => [n.id, n]));
+  const current = new Map<string, Entry>();
   const disk = new Map<string, Disk>();
   const skip = new Set<string>();
   const added: Disk[] = [];
   let dirty = false;
   const remember = async (n: Note, path: string, raw: string, stat?: Entry) => {
-    state.set(n.id, {id: n.id, path, title: n.title, updatedAt: n.updatedAt, raw: await digest(raw),
+    state.set(n.id, {id: n.id, path, parentId: n.parentId, title: n.title, updatedAt: n.updatedAt, raw: await digest(raw),
       body: await digest(body(n.markdown)), size: stat?.size, modified: stat?.modified, checked: Date.now()});
     dirty = true;
   };
-  for (const file of files) {
-    if (file.directory || file.name.startsWith('.') || !/\.md$/i.test(file.name)) continue;
-    const base = paths.get(file.name);
-    if (!full && base && file.modified && file.modified === base.modified && base.size === file.size &&
-        notes.get(base.id)?.updatedAt === base.updatedAt && Date.now() - base.checked < 120000) {
-      skip.add(base.id);
-      continue;
-    }
+
+  for (const entry of tree.files) {
+    const base = paths.get(entry.name);
     try {
-      const current = await load(root, dir, file);
-      // A truncate-and-rewrite save can temporarily expose a zero-byte file.
-      if (base && !current.raw) throw new Error('Empty file without its header');
-      const id = current.id ?? base?.id;
-      if (!id) { added.push(current); continue; }
-      if ((base && base.id !== id) || disk.has(id) || skip.has(id)) {
+      if (!full && base && entry.modified && entry.modified === base.modified && base.size === entry.size &&
+          notes.get(base.id)?.updatedAt === base.updatedAt && Date.now() - base.checked < 120000) {
+        if (current.has(base.id)) throw new Error('Duplicate file');
+        current.set(base.id, entry);
+        continue;
+      }
+      const file = await load(tree, entry);
+      if (base && !file.raw) throw new Error('Empty file without its header');
+      const id = file.id ?? base?.id;
+      if (!id) { added.push(file); continue; }
+      if ((base && base.id !== id) || current.has(id)) {
         skip.add(id);
         throw new Error('Conflicting file identities');
       }
-      disk.set(id, current);
+      current.set(id, entry);
+      disk.set(id, file);
     } catch {
       if (base) skip.add(base.id);
       report.errors++;
@@ -145,41 +183,34 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
       continue;
     }
     try {
-      await root.replace(dir, base.path, file.raw, null);
+      await tree.replace(base.path, file.raw, null);
       state.delete(id);
       dirty = true;
     } catch { report.errors++; }
   }
-
-  for (const [id, base] of state) {
-    if (!notes.has(id) && !disk.has(id) && !used.has(lower(base.path))) {
+  for (const id of state.keys()) {
+    if (!notes.has(id) && !current.has(id) && !skip.has(id)) {
       state.delete(id);
       dirty = true;
     }
   }
 
-  const pending = headers.filter(n => !skip.has(n.id));
-  for (let offset = 0; offset < pending.length; offset += 40) {
-    const batch = pending.slice(offset, offset + 40);
-    for (let note of await listNotes(notebook.id, batch.map(n => n.id))) {
-      const file = disk.get(note.id);
-      const base = state.get(note.id);
+  // Import moves before computing output paths. Moving a parent changes
+  // descendants' paths even when their own content and timestamps did not change.
+  const changed = headers.filter(n => disk.has(n.id) && !skip.has(n.id));
+  for (let offset = 0; offset < changed.length; offset += 40) {
+    const batch = changed.slice(offset, offset + 40);
+    for (const note of await listNotes(notebook.id, batch.map(n => n.id))) {
       try {
-        if (file) note = await reconcile(notebook.id, note, file, base, report);
-        const renamed = base && base.title !== note.title && safe(base.title) !== safe(note.title);
-        const path = file && !renamed ? file.entry.name : available(note.title, '.md', used);
-        const data = format(note);
-        if (file && path === file.entry.name && file.title === note.title && file.markdown === body(note.markdown)) {
-          await remember(note, path, file.raw, file.entry);
-        } else {
-          const move = file && file.entry.name !== path;
-          await root.replace(dir, path, move ? null : file?.raw ?? null, data);
-          if (move) await root.replace(dir, file.entry.name, file.raw, null);
-          await remember(note, path, data);
-        }
-      } catch { report.errors++; }
+        const saved = await reconcile(notebook.id, note, disk.get(note.id)!, state.get(note.id), report, tree);
+        notes.set(note.id, saved);
+      } catch {
+        skip.add(note.id);
+        report.errors++;
+      }
     }
   }
+
   let position = headers.reduce((min, n) => Math.min(min, n.position), 0);
   for (const file of added) {
     try {
@@ -191,17 +222,61 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
       await folderState(slot, id);
       const [existing] = await listNotes(notebook.id, [id]);
       const note = existing ?? await saveFolderEdit(notebook.id, undefined, {
-        id, title: path.slice(0, -3), markdown: file.markdown, font: 'sans', icon: null,
-        parentId: null, archivedAt: null, position: --position, updatedAt: Date.now(),
+        id, title: basename(path).slice(0, -3), markdown: file.markdown, font: 'sans', icon: null,
+        parentId: tree.parent(path), archivedAt: null, position: --position, updatedAt: Date.now(),
       });
       report.changed = true;
-      if (note.markdown !== file.markdown) throw new Error('Changed during import');
+      if (note.markdown !== file.markdown || current.has(id)) throw new Error('Changed during import');
       const data = format(note);
-      await root.replace(dir, path, file.raw, data);
+      await tree.replace(path, file.raw, data);
       await remember(note, path, data);
+      notes.set(id, note);
+      current.set(id, file.entry);
       await folderState(slot, null);
     } catch { report.errors++; }
   }
+
+  const plan = await tree.plan([...notes.values()], current);
+  report.errors += notes.size - plan.size;
+  const pending = [...notes.values()].filter(n => {
+    const target = plan.get(n.id);
+    return target && !skip.has(n.id) && (disk.has(n.id) ||
+      current.get(n.id)?.name !== target.path || state.get(n.id)?.parentId !== n.parentId);
+  });
+  for (let offset = 0; offset < pending.length; offset += 40) {
+    const batch = pending.slice(offset, offset + 40);
+    for (const note of await hydrate(notebook.id, batch)) {
+      const {path, parentId} = plan.get(note.id)!;
+      const entry = current.get(note.id);
+      try {
+        if (note.parentId !== parentId || note.title !== notes.get(note.id)?.title) continue;
+        let file = disk.get(note.id);
+        if (!file && entry) {
+          file = await load(tree, entry);
+          if (await digest(file.raw) !== state.get(note.id)?.raw) throw new Error('Changed during move');
+        }
+        const unchanged = file && file.title === note.title && file.markdown === body(note.markdown);
+        const data = file && unchanged ? file.raw : format(note);
+        if (file && path !== file.entry.name) {
+          await moveFile(tree, journal, file, path, data);
+          await remember(note, path, data);
+        } else if (unchanged) {
+          await remember(note, path, data, entry);
+        } else {
+          await tree.replace(path, file?.raw ?? null, data);
+          await remember(note, path, data);
+        }
+      } catch {
+        report.errors++;
+        // Leave an interrupted move for the next scan to verify first.
+        if (await folderState<Move>(journal)) {
+          if (dirty) await folderState(key, Array.from(state.values()));
+          return report;
+        }
+      }
+    }
+  }
   if (dirty) await folderState(key, Array.from(state.values()));
+  if (!report.errors) await tree.prune();
   return report;
 }
