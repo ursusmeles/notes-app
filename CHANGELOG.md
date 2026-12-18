@@ -2,9 +2,10 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
-## 1.6.4 · 18 December 2026 · Web
+## 1.6.4 · 18 December 2026 · Web and Android
 
-- Edit dates, checkboxes, tags and other database fields in [local Markdown files](docs/guide.md#edit-local-markdown-files). Existing desktop folders update on the next sync.
+- The [Android app](https://github.com/ursusmeles/notes-app/releases/tag/v1.6.4) can sync local Markdown files, check off tasks on calendar cards and reposition covers in place.
+- On desktop, edit dates, checkboxes, tags and other database fields in [local Markdown files](docs/guide.md#edit-local-markdown-files). Existing folders update on the next sync.
 - Restore a notebook from its folder in Edge or Chrome. The folder includes database views, formulas, note settings, uploaded images and attachments.
 
 ## 1.6.3 · 18 December 2026 · Web
