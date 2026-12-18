@@ -15,7 +15,10 @@ module.exports = async ({browser,pageFor,note,read,waitForStorage,shot}) => {
   await panel.waitFor();
   await shot(page,'markdown-setup');
   await panel.locator('.db-action').click();
-  await panel.getByText(/· 4/).waitFor();
+  const refresh = panel.getByRole('button',{name:'Synchronizuj pliki'});
+  await refresh.waitFor();
+  await panel.locator('[role=status]').waitFor({state:'detached'});
+  assert.equal(await panel.innerText(),'Lokalny folder Markdown');
   await shot(page,'markdown-connected');
   await page.keyboard.press('Escape');
   const files = await page.evaluate(async () => {
@@ -72,7 +75,9 @@ module.exports = async ({browser,pageFor,note,read,waitForStorage,shot}) => {
   await page.setViewportSize({width:360,height:740});
   await page.locator('.notes-layout:not([data-desktop]) .back-button').first().click();
   await button.click();
-  await panel.getByText(/· 5/).waitFor();
+  await refresh.waitFor();
+  await panel.locator('[role=status]').waitFor({state:'detached'});
+  assert.equal(await panel.innerText(),'Lokalny folder Markdown');
   await shot(page,'markdown-narrow');
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
   await panel.locator('button').last().click();

@@ -2,6 +2,11 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.1 · 18 December 2026 · Web
+
+- Dropped tasks join the last checklist even when either list has custom settings. The destination keeps its own settings.
+- The notebook picker now shows **Local markdown folder** without a file count.
+
 ## 1.6.0 · 18 December 2026 · Web and Android
 
 - [Connect a Markdown folder](docs/guide.md#edit-local-markdown-files) on desktop or Android. Edit notes in either app or any text editor. The demo stays in the browser.

@@ -58,5 +58,51 @@ module.exports = async ({browser,pageFor,note,read,waitForStorage}) => {
   });
   assert.deepEqual(append,['3. Third\n4. Fourth\n5. Fifth','- Tip\n- Next','> - [ ] Inside quote\n\n- [x] Outside','- Tip\n\n- [ ] Task']);
   await page.context().close();
+  const source = ':::checklist{count="true"}\n- [x] Done\n- [ ] Next\n:::';
+  const destination = ':::checklist{bottom="true" hide="true"}\n* [ ] First\n* [x] Last\n:::';
+  const scenario = await pageFor(browser, [note(1,'Tasks',source), note(2,'Target',destination)]);
+  const target = scenario.locator('#notes-sidebar .tree-row[data-note-id="2"]');
+  for (const label of ['Done','Next']) {
+    await scenario.locator('.ProseMirror li').filter({hasText:label}).hover();
+    await scenario.locator('.desktop-block-grip').hover();
+    const point = await centre(target);
+    await scenario.mouse.down();
+    await scenario.mouse.move(point.x,point.y,{steps:14});
+    await scenario.locator('.tree-row[data-note-id="2"][data-content-drop]').waitFor();
+    await scenario.mouse.up();
+    await scenario.locator('.child-layout-preview').waitFor({state:'detached'});
+    await scenario.locator('.ProseMirror li').filter({hasText:label}).waitFor({state:'detached'});
+  }
+  const body=(await read(scenario)).find(n=>n.id==='2').markdown;
+  assert.equal(body.trim(),':::checklist{bottom="true" hide="true"}\n* [ ] First\n* [ ] Next\n* [x] Last\n* [x] Done\n:::');
+  await target.locator('.note-row').click();
+  await scenario.locator('main[data-current-note="2"] .ProseMirror .managed-list').first().waitFor();
+  await scenario.reload();
+  await scenario.locator('main[data-current-note="2"] .ProseMirror .managed-list').first().waitFor();
+  assert.equal(await scenario.locator('.ProseMirror > ul').count(),1);
+  const tasks = scenario.locator('.ProseMirror > ul > .milkdown-list-item-block');
+  assert.equal(await tasks.count(),4);
+  assert.equal(await scenario.locator('.ProseMirror > ul > .completed-hidden').count(),2);
+  assert.deepEqual(await scenario.locator('.ProseMirror li p:visible').allTextContents(),['First','Next']);
+  const combinations = await scenario.evaluate(async () => {
+    const {appendBlocks} = await import('/src/appendBlocks.ts');
+    const plain = '* [ ] First';
+    const custom = ':::checklist{count=true}\n- [x] Done\n:::';
+    const layout = '\n\n> ~~~notes-child-list\n> *\n> ~~~';
+    return [
+      appendBlocks(plain,custom), appendBlocks(custom,'* [ ] Another\n  * Nested\n\nFollowing text'),
+      appendBlocks(plain + layout,custom), appendBlocks(custom,'* Bullet'),
+      appendBlocks(':::toggle\n- [ ] Inside\n:::','- [ ] Outside'),
+    ];
+  });
+  assert.deepEqual(combinations,[
+    '* [ ] First\n* [x] Done',
+    ':::checklist{count=true}\n- [x] Done\n- [ ] Another\n  * Nested\n:::\n\nFollowing text',
+    '* [ ] First\n* [x] Done\n\n> ~~~notes-child-list\n> *\n> ~~~',
+    ':::checklist{count=true}\n- [x] Done\n:::\n\n* Bullet',
+    ':::toggle\n- [ ] Inside\n:::\n\n- [ ] Outside',
+  ]);
+  await scenario.context().close();
+  console.log('PASS repeated drops into a configured checklist, hidden tasks, ordering, reload and nested content');
   console.log('PASS nested checklist append, sidebar range drop, failed destination, bullet and numbered continuations');
 };

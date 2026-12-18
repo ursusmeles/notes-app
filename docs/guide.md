@@ -25,7 +25,7 @@ Notes saves local notebooks in your Edge profile. [Export them](#sync-share-and-
 ### Edit local Markdown files
 
 1. In desktop Edge or Chrome, or in the Android app, open the notebook list at the bottom of the sidebar.
-2. Select **Connect folder** under **Markdown folder**. Choose an empty, private folder on this device. Anyone with access to it can read your notes.
+2. Select **Connect folder** under **Local markdown folder**. Choose an empty, private folder on this device. Anyone with access to it can read your notes.
 3. Notes creates a folder for each notebook. Edit a file in any text editor, or add a new `.md` file to create a note. Keep the `notes-id` line. To rename a note, edit its title in Notes or the quoted `title` in the file.
 
 Notes checks the folder while open and when you return. Offline edits sync with your server when you reconnect. If both copies changed, Notes keeps a recovered copy. Delete notes in Notes. Missing files are recreated. Disconnecting leaves the files on your device.

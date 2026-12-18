@@ -8,7 +8,7 @@ type Baseline = {
   size?: number; modified?: number; checked: number;
 };
 type Disk = { entry: Entry; raw: string; id?: string; title?: string; markdown: string };
-export type Report = { changed: boolean; errors: number; conflicts: number; count: number };
+export type Report = { changed: boolean; errors: number; conflicts: number };
 const lower = (s: string) => s.normalize('NFC').toLowerCase();
 
 async function digest(text: string) {
@@ -94,7 +94,7 @@ async function reconcile(notebook: string, note: Note, disk: Disk, base: Baselin
 // A scan reads headers and directory stats. Hydrate only changed rows, and
 // occasionally recheck bytes for providers with coarse modification times.
 export async function syncFolder(root: Folder, notebook: Notebook, full = false): Promise<Report> {
-  const report: Report = { changed: false, errors: 0, conflicts: 0, count: 0 };
+  const report: Report = { changed: false, errors: 0, conflicts: 0 };
   const { dir, files, key } = await directoryFor(root, notebook);
   const state = new Map((await folderState<Baseline[]>(key) ?? []).map(b => [b.id, b]));
   const paths = new Map(Array.from(state.values(), b => [b.path, b]));
@@ -203,6 +203,5 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
     } catch { report.errors++; }
   }
   if (dirty) await folderState(key, Array.from(state.values()));
-  report.count = state.size;
   return report;
 }

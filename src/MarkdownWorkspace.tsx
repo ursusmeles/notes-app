@@ -9,7 +9,7 @@ import { t } from './language';
 
 type Status = 'off' | 'access' | 'busy' | 'ready' | 'error';
 type Controls = {
-  status: Status; count: number; conflicts: boolean;
+  status: Status; conflicts: boolean;
   connect: () => void; disconnect: () => void; scan: () => void;
 };
 const Context = createContext<Controls | null>(null);
@@ -18,7 +18,6 @@ const signal = 'notes-folder-settings';
 
 export function MarkdownWorkspace({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('off');
-  const [count, setCount] = useState(0);
   const [conflicts, setConflicts] = useState(false);
   const run = useRef(() => {});
 
@@ -48,12 +47,11 @@ export function MarkdownWorkspace({ children }: { children: ReactNode }) {
           const { notebooks, activeId } = readRegistry();
           const pollRemote = Date.now() - lastRemote > 60000;
           if (pollRemote) lastRemote = Date.now();
-          let total = 0, errors = 0;
+          let errors = 0;
           for (const notebook of notebooks) {
             if (!live) return;
             try {
               const result = await syncFolder(root, notebook, manual);
-              total += result.count;
               errors += result.errors;
               if (result.conflicts) setConflicts(true);
               // The active notebook already has its own server sync loop.
@@ -64,10 +62,7 @@ export function MarkdownWorkspace({ children }: { children: ReactNode }) {
               }
             } catch { errors++; }
           }
-          if (live) {
-            setCount(total);
-            setStatus(errors ? 'error' : 'ready');
-          }
+          if (live) setStatus(errors ? 'error' : 'ready');
         });
       } catch {
         connected = false;
@@ -117,7 +112,7 @@ export function MarkdownWorkspace({ children }: { children: ReactNode }) {
     }
   }
 
-  return <Context.Provider value={!supportsFolders ? null : { status, count, conflicts, scan: () => run.current(),
+  return <Context.Provider value={!supportsFolders ? null : { status, conflicts, scan: () => run.current(),
     connect: () => void configure(true), disconnect: () => void configure(false) }}>
     {children}
   </Context.Provider>;
@@ -126,16 +121,16 @@ export function MarkdownWorkspace({ children }: { children: ReactNode }) {
 export function MarkdownControls() {
   const controls = useContext(Context);
   if (!controls) return null;
-  const { status, count, conflicts, connect, disconnect, scan } = controls;
+  const { status, conflicts, connect, disconnect, scan } = controls;
   const setup = status === 'off' || status === 'access';
   const hint = status === 'off' ? t("Wszystkie notesy jako zwykłe pliki tekstowe. Wybierz pusty folder.")
     : status === 'access' ? t("Zezwól na dostęp do folderu.")
     : status === 'busy' ? t("Synchronizuję pliki…")
     : status === 'error' ? t("Niektóre pliki wymagają sprawdzenia.")
-    : conflicts ? t("Zachowano obie wersje.") : t("Pliki na tym urządzeniu · {0}", count);
+    : conflicts ? t("Zachowano obie wersje.") : null;
   return <div className="markdown-folder">
-    <div><strong><FolderOpen aria-hidden="true" size={15} />{t("Folder Markdown")}</strong>
-      <p className="notebook-status" role="status">{hint}</p></div>
+    <div><strong><FolderOpen aria-hidden="true" size={15} />{t("Lokalny folder Markdown")}</strong>
+      {hint && <p className="notebook-status" role="status">{hint}</p>}</div>
     {setup ? <Button className="db-action" onClick={connect}>{t("Połącz folder")}</Button>
       : <Button className="db-square" disabled={status === 'busy'} aria-label={t("Synchronizuj pliki")} title={t("Synchronizuj pliki")} onClick={scan}>
         <RefreshCw size={15} aria-hidden="true" /></Button>}
