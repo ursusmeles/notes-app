@@ -4,6 +4,11 @@ export type Entry = { name: string; directory: boolean; size?: number; modified?
 export interface Folder {
   list(directory: string, create?: boolean): Promise<Entry[]>;
   read(directory: string, name: string): Promise<string>;
+  // Only web builds with binary folder access publish portable notebooks.
+  assets?: {
+    read(directory: string, name: string): Promise<Blob>;
+    create(directory: string, name: string, data: Blob): Promise<void>;
+  };
   // Only for providers with a non-recursive, empty-directory operation.
   removeEmpty?(directory: string): Promise<void>;
   // null means the path must be unused. Only remove a file we have just verified.
@@ -15,10 +20,16 @@ type AccessHandle = FileSystemDirectoryHandle & {
   requestPermission(options: { mode: 'readwrite' }): Promise<PermissionState>;
   values(): AsyncIterable<FileSystemHandle>;
 };
-type Picker = { showDirectoryPicker?: (options: { mode: 'readwrite'; id: string }) => Promise<AccessHandle> };
+type Picker = { showDirectoryPicker?: (options: { mode: 'readwrite' | 'read'; id: string }) => Promise<AccessHandle> };
 const picker = window as Window & Picker;
 const android = Capacitor.getPlatform() === 'android';
 export const supportsFolders = import.meta.env.MODE !== 'demo' && !!navigator.locks && (android || !!picker.showDirectoryPicker);
+export const canImportFolder = supportsFolders && !android && !!picker.showDirectoryPicker;
+export async function pickImportDirectory() {
+  if (!canImportFolder) throw new Error('Folder import unavailable');
+  return browserFolder(await picker.showDirectoryPicker!({ mode: 'read', id: 'notes-import' }));
+}
+
 const native = registerPlugin<{
   choose(): Promise<{ connected: boolean }>;
   status(): Promise<{ connected: boolean }>;
@@ -82,6 +93,7 @@ export function browserFolder(root: FileSystemDirectoryHandle): Folder {
   // Handles are local to one scan and resolved only through the granted root.
   const handles = new Map<string, FileSystemDirectoryHandle>();
   async function child(directory: string, create = false): Promise<FileSystemDirectoryHandle> {
+    if (!directory) return root;
     const cached = handles.get(directory);
     if (cached) return cached;
     const at = directory.lastIndexOf('/');
@@ -114,6 +126,25 @@ export function browserFolder(root: FileSystemDirectoryHandle): Folder {
         }));
       }
       return entries;
+    },
+    assets: {
+      async read(directory, name) {
+        return (await (await child(directory)).getFileHandle(name)).getFile();
+      },
+      async create(directory, name, data) {
+        const dir = await child(directory, true);
+        const file = await dir.getFileHandle(name, { create: true });
+        if ((await file.getFile()).size) throw new Error('Asset already exists');
+        const stream = await file.createWritable();
+        try {
+          await stream.write(data);
+          if ((await file.getFile()).size) throw new Error('Asset changed during write');
+          await stream.close();
+        } catch (error) {
+          await stream.abort().catch(() => {});
+          throw error;
+        }
+      },
     },
     async removeEmpty(directory) {
       const at = directory.lastIndexOf('/');

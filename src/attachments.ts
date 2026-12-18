@@ -49,7 +49,7 @@ async function saveLocalFile(record: StoredFile) {
   });
 }
 
-async function fileDigest(data: Blob) {
+export async function fileDigest(data: Blob) {
   const bytes = await crypto.subtle.digest('SHA-256', await data.arrayBuffer());
   return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('');
 }

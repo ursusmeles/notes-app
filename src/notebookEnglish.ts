@@ -4,6 +4,8 @@ export const notebookEnglish: Readonly<Record<string, string>> = {
   "Synchronizuję pliki…": "Syncing files…",
   "Niektóre pliki wymagają sprawdzenia.": "Some files need attention.",
   "Lokalny folder Markdown": "Local markdown folder",
+  "Folder Markdown": "Markdown folder",
+  "Wybierz kompletny folder jednego notesu.": "Choose a complete folder for one notebook.",
   "Połącz folder": "Connect folder",
   "Synchronizuj pliki": "Sync files",
   "Odłącz folder": "Disconnect folder",

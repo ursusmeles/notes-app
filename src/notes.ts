@@ -273,7 +273,9 @@ export async function saveFolderEdit(notebook: string, before: Note | undefined,
   const updates: Note[] = [];
   await mutate(notebook, async () => {
     const [current] = await listNotes(notebook, [edit.id]);
-    if (!!before !== !!current || before?.title !== current?.title || before?.markdown !== current?.markdown) {
+    const propertiesChanged = before && before.databaseData !== edit.databaseData;
+    if (!!before !== !!current || before?.title !== current?.title || before?.markdown !== current?.markdown ||
+        (propertiesChanged && (before.databaseData !== current?.databaseData || before.parentId !== current?.parentId))) {
       throw new Error('Note changed during folder sync');
     }
     const updatedAt = Math.max(Date.now(), (current?.updatedAt ?? 0) + 1);
@@ -282,7 +284,8 @@ export async function saveFolderEdit(notebook: string, before: Note | undefined,
     const data = current?.databaseData?.includes('"files"') ? readDatabaseData(current) : undefined;
     const legacy = data?.config?.enabled ? [] : data?.files?.filter(f => !current?.markdown.includes(fileReference(f)));
     const markdown = markdownWithFiles(edit.markdown, legacy ?? []);
-    saved = withInlineAttachments({ ...(current ?? edit), updatedAt, title: edit.title, markdown }, current?.markdown);
+    saved = withInlineAttachments({ ...(current ?? edit), updatedAt, title: edit.title, markdown,
+      ...(propertiesChanged ? { databaseData: edit.databaseData } : {}) }, current?.markdown);
     if ((before?.parentId ?? null) !== edit.parentId) {
       const headers = await listNotes(notebook, undefined, true);
       const parent = edit.parentId;
@@ -294,7 +297,7 @@ export async function saveFolderEdit(notebook: string, before: Note | undefined,
       saved = { ...saved, parentId: parent, position: last + 1 };
     }
     updates.push(saved);
-    if (conflict && current) updates.push({ ...current, id: crypto.randomUUID(), parentId: null,
+    if (conflict && current) updates.push({ ...current, id: crypto.randomUUID(), parentId: propertiesChanged ? current.parentId : null,
       archivedAt: null, updatedAt, title: current.title + t(" (kopia odzyskana)") });
     await saveRecords(notebook, updates);
     void cacheText(notebook, [], updates.map(n => n.id));

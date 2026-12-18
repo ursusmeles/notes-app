@@ -32,7 +32,11 @@ Notes checks the folder while open and when you return. Offline edits sync with 
 
 On desktop, Notes organises existing files into folders on the first sync. A parent note lives in `Projects/Projects.md` and its child in `Projects/Client.md`. Move a file or a whole note folder between Notes folders in the same notebook to move it in the app. Moving into or out of a database changes which entries it shows. Leave the hidden `.notes-…` files in place.
 
-Markdown files contain titles and text. Use [Export](#sync-share-and-export) to back up database settings, covers and attachments too.
+In desktop Edge or Chrome, edit database values at the top of each file. For example, change `Date: 2027-01-05` or `Done: false`. Use existing labels for tags, such as `Tags: ["Work"]`. Set a value to `null` to clear it. Notes calculates formulas and rollups.
+
+To keep a copy, choose **Sync files** and wait for it to finish without errors. Copy the entire notebook folder, including hidden files. Notes manages `.notes.json` for layouts, formulas and note settings, and `.assets` for uploaded images and attachments. Old uploads can remain in this folder. Unsplash covers still need an internet connection.
+
+To restore, choose **Import → Markdown folder** in the notebook list. Select the individual notebook folder, then **On this device → Import**. This creates a separate local notebook. On Android, use [Export](#sync-share-and-export) for a complete copy.
 
 ### Keep your demo notes
 

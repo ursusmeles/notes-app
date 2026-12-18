@@ -1,10 +1,12 @@
 import { t } from './language';
 import { Clipboard } from '@capacitor/clipboard';
-import { BookOpen, Check, Download, Ellipsis, KeyRound, Plus, Shield, Upload } from 'lucide-react';
+import { BookOpen, Check, Download, Ellipsis, FolderOpen, KeyRound, Plus, Shield, Upload } from 'lucide-react';
 import { useState } from 'react';
 import type { NotebookArchive } from '../shared/notebookArchive.mjs';
 import { checkAndroidUpdate } from './androidUpdates';
 import { DatabaseDialog } from './DatabaseCells';
+import { canImportFolder } from './folderAccess';
+import { pickPortableFolder } from './portableFolder';
 import { MarkdownControls } from './MarkdownWorkspace';
 import { NotebookAccessPanel } from './NotebookAccessPanel';
 import { exportNotebook, readNotebookFile } from './notebookFiles';
@@ -42,17 +44,19 @@ export function NotebookPicker({ notebooks, activeId, server, recoverable, syncS
     if (next === 'import') { setBackup(undefined); setDestination('local'); setName(''); }
   }
 
-  async function pickArchive(file?: File) {
+  async function pickArchive(file: File | 'folder' | undefined) {
     setBackup(undefined);
     setError('');
     if (!file) return;
     setBusy(true);
     try {
-      const archive = await readNotebookFile(file);
+      const archive = file === 'folder' ? await pickPortableFolder() : await readNotebookFile(file);
       setName(archive.name);
       setBackup({ archive, requestId: crypto.randomUUID() });
     } catch (cause) {
-      setError(cause instanceof Error && cause.message ? cause.message : t("Nie udało się otworzyć pliku notesu."));
+      if (cause instanceof DOMException && cause.name === 'AbortError') return;
+      setError(file === 'folder' ? t("Wybierz kompletny folder jednego notesu.") :
+        cause instanceof Error && cause.message ? cause.message : t("Nie udało się otworzyć pliku notesu."));
     } finally { setBusy(false); }
   }
 
@@ -162,6 +166,9 @@ export function NotebookPicker({ notebooks, activeId, server, recoverable, syncS
       {panel === 'import' && <label>{t("Plik eksportu Notes")}
         <input type="file" accept=".json,application/json" disabled={busy} onChange={event => void pickArchive(event.target.files?.[0])} />
       </label>}
+      {panel === 'import' && canImportFolder && <Button type="button" className="db-action" disabled={busy} onClick={() => void pickArchive('folder')}>
+        <FolderOpen size={15} aria-hidden="true" /> {t("Folder Markdown")}
+      </Button>}
       {(panel === 'create' || panel === 'rename' || panel === 'import' && backup) && <label>{t("Nazwa")}
         <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} />
       </label>}

@@ -3,14 +3,18 @@ import { hydrate, listNotes, saveFolderEdit } from './notes';
 import { basename, lower, safe, scanTree, type MarkdownTree } from './markdownTree';
 import type { Notebook } from './notebooks';
 import type { Note } from './noteModel';
+import { fieldsMatch, fieldsOf, formatMarkdown, mergeFields, parseMarkdown, type Field, type Frontmatter } from './markdownProperties';
+import { assetWriter, publishMetadata, removeManifest, type Metadata } from './portableFolder';
 
 type Baseline = {
   id: string; path: string; title: string; body: string; raw: string; updatedAt: number;
   // Absent on the old flat layout. Its file locations never imply a move.
   parentId?: string | null;
+  fields?: Field[];
+  record?: Metadata;
   size?: number; modified?: number; checked: number;
 };
-type Disk = { entry: Entry; raw: string; id?: string; title?: string; markdown: string };
+type Disk = Frontmatter & { entry: Entry; raw: string };
 export type Report = { changed: boolean; errors: number; conflicts: number };
 
 async function digest(text: string) {
@@ -54,37 +58,27 @@ async function directoryFor(root: Folder, notebook: Notebook) {
   return { dir, files, marker, instance, key: owner + '/' + instance };
 }
 
-const format = (n: Note) => '---\nnotes-id: ' + JSON.stringify(n.id) + '\ntitle: ' + JSON.stringify(n.title) + '\n---\n' + n.markdown;
 const body = (s: string) => s.replace(/\r\n?/g, '\n');
 
-async function load(tree: MarkdownTree, entry: Entry): Promise<Disk> {
+async function load(tree: MarkdownTree, entry: Entry, newEntry = false): Promise<Disk> {
   const raw = await tree.read(entry.name);
-  const text = body(raw.replace(/^\uFEFF/, ''));
-  if (!text.startsWith('---\nnotes-id:')) return { entry, raw, markdown: text };
-  const header = /^---\nnotes-id: (.*)\ntitle: (.*)\n---(?:\n|$)/.exec(text);
-  if (!header) throw new Error('Invalid Notes header');
-  const id = JSON.parse(header[1]!);
-  const field = header[2]!.trim();
-  const title = field.startsWith('"') ? JSON.parse(field) : field;
-  if (typeof id !== 'string' || !id || typeof title !== 'string') throw new Error('Invalid Notes fields');
-  return { entry, raw, id, title, markdown: text.slice(header[0].length) };
+  return { entry, raw, ...parseMarkdown(raw, newEntry) };
 }
 
-async function reconcile(notebook: string, note: Note, disk: Disk, base: Baseline | undefined, report: Report, tree: MarkdownTree) {
-  // A concurrent move in Notes wins. A folder rename can change a whole
-  // subtree's paths while leaving its immediate parent relationships intact.
+async function reconcile(notebook: string, note: Note, disk: Disk, base: Baseline | undefined,
+  report: Report, tree: MarkdownTree, notes: Map<string, Note>) {
   const moved = base?.parentId !== undefined && base.parentId === note.parentId && base.path !== disk.entry.name;
   const parentId = moved ? tree.parent(disk.entry.name, note.id) : note.parentId;
+  const parent = note.parentId ? notes.get(note.parentId) : undefined;
+  const merged = mergeFields(note, parent, disk.properties, base?.fields);
   const title = disk.title ?? base?.title ?? note.title;
   const localBody = body(note.markdown);
-  if (parentId === note.parentId && title === note.title && disk.markdown === localBody) return note;
-  const fileTitle = title !== base?.title;
-  const fileBody = await digest(disk.markdown) !== base?.body;
-  const useBody = fileBody && disk.markdown !== localBody;
-  const useTitle = fileTitle && title !== note.title;
-  if (!useTitle && !useBody && parentId === note.parentId) return note;
-  const conflict = (useTitle && note.title !== base?.title) || (useBody && await digest(localBody) !== base?.body);
-  const saved = await saveFolderEdit(notebook, note, { ...note, parentId, title: useTitle ? title : note.title,
+  const useBody = disk.markdown !== localBody && await digest(disk.markdown) !== base?.body;
+  const useTitle = title !== base?.title && title !== note.title;
+  if (!useTitle && !useBody && parentId === note.parentId && merged.note === note) return note;
+  const conflict = merged.conflict || (useTitle && note.title !== base?.title) ||
+    (useBody && await digest(localBody) !== base?.body);
+  const saved = await saveFolderEdit(notebook, note, { ...merged.note, parentId, title: useTitle ? title : note.title,
     markdown: useBody ? disk.markdown : note.markdown }, conflict);
   report.changed = true;
   if (conflict) report.conflicts++;
@@ -137,13 +131,24 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
   const paths = new Map(Array.from(state.values(), b => [b.path, b]));
   const headers = await listNotes(notebook.id, undefined, true);
   const notes = new Map(headers.map(n => [n.id, n]));
+  const writer = root.assets && assetWriter(root, dir, notebook);
+  const properties = (note: Note) => writer ? fieldsOf(note, note.parentId ? notes.get(note.parentId) : undefined) : [];
+  function upToDate(note: Note | undefined, base: Baseline) {
+    if (!note || note.updatedAt !== base.updatedAt) return false;
+    if (!writer) return true;
+    const saved = base.record;
+    return saved && saved.parentId === note.parentId && saved.position === note.position &&
+      saved.archivedAt === note.archivedAt && saved.icon === note.icon && saved.font === note.font &&
+      JSON.stringify(saved.database) === note.databaseData && JSON.stringify(base.fields) === JSON.stringify(properties(note));
+  }
   const current = new Map<string, Entry>();
   const disk = new Map<string, Disk>();
   const skip = new Set<string>();
   const added: Disk[] = [];
   let dirty = false;
   const remember = async (n: Note, path: string, raw: string, stat?: Entry) => {
-    state.set(n.id, {id: n.id, path, parentId: n.parentId, title: n.title, updatedAt: n.updatedAt, raw: await digest(raw),
+    state.set(n.id, {fields: properties(n), record: await writer?.(n),
+      id: n.id, path, parentId: n.parentId, title: n.title, updatedAt: n.updatedAt, raw: await digest(raw),
       body: await digest(body(n.markdown)), size: stat?.size, modified: stat?.modified, checked: Date.now()});
     dirty = true;
   };
@@ -152,13 +157,13 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
     const base = paths.get(entry.name);
     try {
       if (!full && base && entry.modified && entry.modified === base.modified && base.size === entry.size &&
-          notes.get(base.id)?.updatedAt === base.updatedAt && Date.now() - base.checked < 120000) {
+          upToDate(notes.get(base.id), base) && Date.now() - base.checked < 120000) {
         if (current.has(base.id)) throw new Error('Duplicate file');
         current.set(base.id, entry);
         continue;
       }
-      const file = await load(tree, entry);
-      if (base && !file.raw) throw new Error('Empty file without its header');
+      const file = await load(tree, entry, !base && !!writer && !!tree.parent(entry.name));
+      if (base && (!file.raw || (!file.id && /^\uFEFF?---\r?\n/.test(file.raw)))) throw new Error('Missing Notes header');
       const id = file.id ?? base?.id;
       if (!id) { added.push(file); continue; }
       if ((base && base.id !== id) || current.has(id)) {
@@ -202,7 +207,7 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
     const batch = changed.slice(offset, offset + 40);
     for (const note of await listNotes(notebook.id, batch.map(n => n.id))) {
       try {
-        const saved = await reconcile(notebook.id, note, disk.get(note.id)!, state.get(note.id), report, tree);
+        const saved = await reconcile(notebook.id, note, disk.get(note.id)!, state.get(note.id), report, tree, notes);
         notes.set(note.id, saved);
       } catch {
         skip.add(note.id);
@@ -221,13 +226,16 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
       const id = await folderState<string>(slot) ?? crypto.randomUUID();
       await folderState(slot, id);
       const [existing] = await listNotes(notebook.id, [id]);
-      const note = existing ?? await saveFolderEdit(notebook.id, undefined, {
-        id, title: basename(path).slice(0, -3), markdown: file.markdown, font: 'sans', icon: null,
-        parentId: tree.parent(path), archivedAt: null, position: --position, updatedAt: Date.now(),
-      });
+      const parentId = tree.parent(path);
+      const draft: Note = {
+        id, title: file.title ?? basename(path).slice(0, -3), markdown: file.markdown, font: 'sans', icon: null,
+        parentId, archivedAt: null, position: --position, updatedAt: Date.now(),
+      };
+      const entry = mergeFields(draft, parentId ? notes.get(parentId) : undefined, file.properties).note;
+      const note = existing ?? await saveFolderEdit(notebook.id, undefined, entry);
       report.changed = true;
-      if (note.markdown !== file.markdown || current.has(id)) throw new Error('Changed during import');
-      const data = format(note);
+      if (note.markdown !== file.markdown || current.has(id) || note.databaseData !== entry.databaseData) throw new Error('Changed during import');
+      const data = formatMarkdown(note, properties(note));
       await tree.replace(path, file.raw, data);
       await remember(note, path, data);
       notes.set(id, note);
@@ -255,8 +263,10 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
           file = await load(tree, entry);
           if (await digest(file.raw) !== state.get(note.id)?.raw) throw new Error('Changed during move');
         }
-        const unchanged = file && file.title === note.title && file.markdown === body(note.markdown);
-        const data = file && unchanged ? file.raw : format(note);
+        const fields = properties(note);
+        const unchanged = file && file.id === note.id && file.title === note.title &&
+          file.markdown === body(note.markdown) && fieldsMatch(file.properties, fields);
+        const data = file && unchanged ? file.raw : formatMarkdown(note, fields);
         if (file && path !== file.entry.name) {
           await moveFile(tree, journal, file, path, data);
           await remember(note, path, data);
@@ -277,6 +287,14 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
     }
   }
   if (dirty) await folderState(key, Array.from(state.values()));
-  if (!report.errors) await tree.prune();
+  const published = 'portable/' + key;
+  if (writer && (dirty || report.errors || report.conflicts)) await folderState(published, null);
+  if (!report.errors && !report.conflicts) {
+    if (writer && (dirty || full || !tree.manifests.has('') || await folderState(published) !== notebook.name)) {
+      await publishMetadata(root, dir, notebook.name, instance, state.values(), tree.manifests);
+      await folderState(published, notebook.name);
+    }
+    await tree.prune(writer ? path => removeManifest(root, path, instance) : undefined);
+  }
   return report;
 }

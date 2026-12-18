@@ -3,7 +3,7 @@ import type { Note } from './noteModel';
 
 export const lower = (s: string) => s.normalize('NFC').toLowerCase();
 export const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
-const dirname = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
+export const dirname = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf('/')));
 const join = (dir: string, name: string) => dir ? dir + '/' + name : name;
 
 export function safe(name: string) {
@@ -21,11 +21,13 @@ export async function scanTree(root: Folder, book: string, entries: Entry[], mar
   const branches = new Map<string, Branch>();
   const occupied = new Map<string, string>();
   const files: Entry[] = [];
+  const manifests = new Set<string>();
   const queue = [{ dir: '', entries }];
   for (const {dir, entries} of queue) {
     for (const entry of entries) {
       const path = join(dir, entry.name);
       occupied.set(lower(path), path);
+      if (entry.name === '.notes.json') manifests.add(dir);
       if (entry.name.startsWith('.')) continue;
       if (!entry.directory) {
         if (/\.md$/i.test(entry.name)) files.push({...entry, name: path});
@@ -116,18 +118,22 @@ export async function scanTree(root: Folder, book: string, entries: Entry[], mar
     return result;
   }
 
-  async function prune() {
+  async function prune(removeManifest?: (path: string) => Promise<void>) {
     if (!root.removeEmpty) return;
     for (const [dir, branch] of Array.from(branches).reverse()) {
       if (active.has(dir)) continue;
       const path = join(book, dir);
       const entries = await root.list(path);
-      if (entries.length !== 1 || entries[0]?.name !== marker) continue;
+      if (!entries.some(e => e.name === marker) || entries.some(e => e.name !== marker && e.name !== '.notes.json')) continue;
+      if (entries.length > 1) {
+        if (!removeManifest) continue;
+        await removeManifest(path);
+      }
       await root.replace(path, marker, branch.marker, null);
       await root.removeEmpty(path);
     }
   }
-  return {files, parent, read, replace, plan, prune};
+  return {files, parent, read, replace, plan, prune, manifests};
 }
 
 export type MarkdownTree = Awaited<ReturnType<typeof scanTree>>;

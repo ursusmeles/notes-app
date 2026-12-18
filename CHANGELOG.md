@@ -2,6 +2,11 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.4 · 18 December 2026 · Web
+
+- Edit dates, checkboxes, tags and other database fields in [local Markdown files](docs/guide.md#edit-local-markdown-files). Existing desktop folders update on the next sync.
+- Restore a notebook from its folder in Edge or Chrome. The folder includes database views, formulas, note settings, uploaded images and attachments.
+
 ## 1.6.3 · 18 December 2026 · Web
 
 - Tick or clear checkboxes directly on calendar cards. Cards turn grey when all visible boxes are checked.
