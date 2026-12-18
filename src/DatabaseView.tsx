@@ -1,3 +1,4 @@
+import { isQuickEntry, useQuickEntry } from './QuickEntry';
 import { createPortal } from 'react-dom';
 import { useEntryMarker, useEntryActions } from './EntryActions';
 import { useRelations } from './DatabaseRelations';
@@ -23,6 +24,7 @@ import {
   formatValue, listCheckbox, makeProperty, moveItem, readCell, readDatabaseData, rowWithFormulas, sumColumn, supportsColumnSummary, viewColumns, viewRows,
   type Column, type Database, type Property, type Row, type Value, type Values, type View,
 } from './databaseModel';
+import { HorizontalPane } from './DatabaseScrollbar';
 import { KanbanScroll } from './KanbanScroll';
 import { IconPicker, NoteIcon, noteIcon } from './NoteIcon';
 import { noteTitle, type Note } from './noteModel';
@@ -56,6 +58,10 @@ function CellControl({ row, property, onEdit, onToggle, onOpen, compact }: {
   row: Row; property: Property; onEdit: OpenCell; onToggle: ChangeValue; onOpen?: (id: string) => void; compact?: boolean;
 }) {
   const value = readCell(row, property);
+  if (isQuickEntry(row)) {
+    if (property.type === 'title') return row.quickTitle;
+    return value == null ? null : <CellValue property={property} value={value} readOnly/>;
+  }
   if (!writable(property)) return <span className="db-formula-value">
     {value === null ? <span className="db-empty-cell">—</span> : <CellValue property={property} value={value} />}
   </span>;
@@ -128,7 +134,7 @@ function DatabaseTable({ view, properties, rows, filtered, onOpen, onEdit, onTog
     if (!cancel && current.next !== current.width) onResize(current.id, current.next);
   }
 
-  return <div className="db-scroll" tabIndex={0} role="region" aria-label={t("Przewijana tabela wpisów")}>
+  return <HorizontalPane className="db-scroll" tabIndex={0} role="region" aria-label={t("Przewijana tabela wpisów")}>
     <table className="db-table" aria-label={view.name}
       data-fit-columns={columns.some(({ sizing }) => sizing !== 'fixed') || undefined}
       data-auto-columns={columns.some(({ sizing }) => sizing === 'auto') || undefined} style={{
@@ -168,7 +174,7 @@ function DatabaseTable({ view, properties, rows, filtered, onOpen, onEdit, onTog
         {group && <tr className="db-table-group"><th scope="rowgroup" colSpan={columns.length + (onAddProperty ? 1 : 0)}>
           <GroupHeader group={group}/>
         </th></tr>}
-        {!group?.closed && (group?.rows ?? rows).map(row => <tr key={row.note.id} {...marker(row.note.id)}>
+        {!group?.closed && (group?.rows ?? rows).map(row => <tr key={row.note.id} {...(isQuickEntry(row) ? {} : marker(row.note.id))}>
           {columns.map(({ column, property, sizing }) =>
             <td key={column.id} data-type={property.type} data-mobile-min={sizing === 'min' || undefined} data-auto={sizing === 'auto' || undefined}>
               <div className="db-table-cell"><CellControl row={row} property={property} onEdit={onEdit} onToggle={onToggle} onOpen={onOpen} /></div>
@@ -183,7 +189,7 @@ function DatabaseTable({ view, properties, rows, filtered, onOpen, onEdit, onTog
         <td colSpan={columns.length + (onAddProperty ? 1 : 0)} className="db-table-message">{t("Brak wpisów pasujących do filtrów.")}</td>
       </tr></tfoot> : null}
     </table>
-  </div>;
+  </HorizontalPane>;
 }
 
 type ListProps = {
@@ -279,10 +285,13 @@ function DatabaseListRows({ view, properties, checkbox, rows, filtered, onOpen, 
     '--list-title-share': `${Math.min(titleWidth / columnSizes.xl, 1) * 58}cqi`,
   } as CSSProperties;
 
-  return <div className="db-list-content" style={titleStyle}>
+  return <HorizontalPane className="db-list-content" style={titleStyle} scrollbar={titleSizing === 'min'}>
     <ul ref={list} className="db-list" data-checkbox={checkbox ? true : undefined} aria-label={view.name} data-auto={titleSizing === 'auto' || undefined}
       data-mobile-title-min={titleSizing === 'min' || undefined} data-properties={details.length > 0 || undefined}>
       {rows.map(row => {
+        if (isQuickEntry(row)) return <li className="db-list-row" key={row.note.id}>
+          {checkbox && <span/>}{row.quickTitle}
+        </li>;
         const title = noteTitle(row.note);
         const checked = checkbox && readCell(row, checkbox) === true;
         return <li className="db-list-row" key={row.note.id} {...marker(row.note.id)} data-done={checked || undefined}>
@@ -308,14 +317,14 @@ function DatabaseListRows({ view, properties, checkbox, rows, filtered, onOpen, 
       </li> : null}
     </ul>
     {!rows.length && filtered ? <p className="db-list-empty">{t("Brak wpisów pasujących do filtrów.")}</p> : null}
-  </div>;
+  </HorizontalPane>;
 }
 
 type BoardGroup = ReturnType<typeof useRowGroups>[number];
 
 type BoardProps = {
   property: Property; subGroup?: Property; fields: Property[]; rows: Row[]; onEdit: OpenCell; onOpen: (id: string) => void;
-  onCreate: (values: Values) => void; onChange: ChangeValue; onReorder: (from: string, to: string) => void;
+  onCreate?: (values: Values) => void; onChange: ChangeValue; onReorder: (from: string, to: string) => void;
 };
 
 function writable(property: Property) {
@@ -384,8 +393,9 @@ function BoardLane({ group, details, icon, dropEdge, onEdit, onOpen, onCreate }:
       {onCreate && <Button className="db-square db-lane-add" aria-label={t("Nowy wpis: {0}", group.label)}
         onClick={onCreate}><Plus size={17} aria-hidden="true" /></Button>}
     </header>
-    {!group.closed && <div className="db-cards">{group.rows.map(row => <BoardCard key={row.note.id} row={row}
-      group={group} details={details} icon={icon} onEdit={onEdit} onOpen={onOpen} />)}</div>}
+    {!group.closed && <div className="db-cards">{group.rows.map(row => isQuickEntry(row)
+      ? <article key={row.note.id} className="db-card">{row.quickTitle}</article>
+      : <BoardCard key={row.note.id} row={row} group={group} details={details} icon={icon} onEdit={onEdit} onOpen={onOpen} />)}</div>}
   </section>;
 }
 
@@ -451,9 +461,10 @@ function BoardRow({ property, fields, groups, band, onEdit, onOpen, onCreate, on
     <KanbanScroll>
       {groups.map((group, index) => <BoardLane key={group.id} group={group}
         details={details} icon={icon} dropEdge={draggedIndex < 0 ? undefined : index < draggedIndex ? 'before' : 'after'}
-        onEdit={onEdit} onOpen={onOpen} onCreate={allowCreate ? () => onCreate({
-          [property.id]: groupValue(group), ...(band && { [band.property.id]: groupValue(band) }),
-        }) : undefined} />)}
+        onEdit={onEdit} onOpen={onOpen} onCreate={allowCreate && onCreate ? () => {
+          if (group.closed) group.toggle();
+          onCreate({ [property.id]: groupValue(group), ...(band && { [band.property.id]: groupValue(band) }) });
+        } : undefined} />)}
     </KanbanScroll>
     <DragOverlay dropAnimation={landing.land}>{dragged?.row ? <div className="db-card db-drag-preview">
       {icon && <NoteIcon value={noteIcon(dragged.row.note)} size={16} />}{noteTitle(dragged.row.note)}
@@ -501,7 +512,7 @@ function EntryPropertyFields({ note, properties, onChange }: EntryFields) {
 export function DatabaseView({ embedded, positionKey, notebookId, id, config, entries, onConfig, onValue, onOpen, onCreate, onTemplate }: {
   embedded?: { name:string; remove:()=>void; readOnly:boolean };
   positionKey?: string; notebookId: string; id: string; config: Database; entries: Note[]; onConfig: (edit: (current: Database) => Database) => Promise<void>;
-  onValue: ChangeValue; onOpen: (id: string) => void; onCreate: (values: Values) => void;
+  onValue: ChangeValue; onOpen: (id: string) => void; onCreate?: (values: Values) => void;
   onTemplate?: (values: Values) => void;
 }) {
   const key = notebookStorageKey(notebookId, `notes-database-view-${id}`);
@@ -533,8 +544,11 @@ export function DatabaseView({ embedded, positionKey, notebookId, id, config, en
   const language = locale();
   const properties = useMemo(() => databaseProperties(config), [config, language]);
   const relations = useRelations();
-  const rows = useMemo(() => viewRows(entries, properties, view, relations), [entries, properties, view, relations]);
-  const actions = useEntryActions(id, rows, properties, view.id);
+  const savedRows = useMemo(() => viewRows(entries, properties, view, relations), [entries, properties, view, relations]);
+  const actions = useEntryActions(id, savedRows, properties, view.id);
+  const { row: draft, start: quickAdd } = useQuickEntry(id, entries, config, view, !!embedded?.readOnly || !!actions.selected);
+  // Keep the draft in its lane/day while typing, even when the title is filtered or sorted.
+  const rows = draft && !savedRows.some(row => row.note.id === draft.note.id) ? [draft, ...savedRows] : savedRows;
   const Selected = actions.provider;
   const group = boardGroup(view, properties);
   const checkbox = view.type === 'list' ? listCheckbox(view, properties) : undefined;
@@ -591,11 +605,10 @@ export function DatabaseView({ embedded, positionKey, notebookId, id, config, en
     setCell({ row, property, anchor: event.currentTarget.getBoundingClientRect() });
   }
 
-  const create = () => onCreate(entryValues(config));
-  const createOn = (day: string) => {
-    if (date) onCreate({ ...entryValues(config), [date.id]: day });
-  };
+  const createOn = date && quickAdd ? (day: string) => quickAdd({ [date.id]: day }) : undefined;
+  const newValues = () => ({ ...entryValues(config), ...(date && { [date.id]: todayDateKey() }) });
   const close = () => setPanel(null);
+  const needsField = (view.type === 'board' && !group) || (['timeline','calendar'].includes(view.type) && !date);
   const optionButton = <Button className="db-square" aria-label={t("Opcje widoku")} title={t("Opcje widoku")}
     aria-expanded={!!options} aria-haspopup="dialog" data-active={!!options || view.filters.length > 0 || view.sorts.length > 0}
     onClick={event=>setOptions(event.currentTarget.getBoundingClientRect())}>
@@ -608,7 +621,7 @@ export function DatabaseView({ embedded, positionKey, notebookId, id, config, en
     {actions.bar ?? (embedded ? <div className="db-embedded-head">
       <Button className="db-source" title={embedded.name} onClick={()=>onOpen(id)}>{view.name}<ArrowUpRight size={14}/></Button>
       {!embedded.readOnly && <div className="db-tools">
-        <Button className="db-square" aria-label={t("Nowy wpis")} onClick={create}><Plus size={16}/></Button>{optionButton}
+        {quickAdd && !needsField && <Button className="db-square" aria-label={t("Nowy wpis")} onClick={() => quickAdd()}><Plus size={16}/></Button>}{optionButton}
       </div>}
     </div> : <div className="db-toolbar">
       <div className="mobile-view">
@@ -633,8 +646,8 @@ export function DatabaseView({ embedded, positionKey, notebookId, id, config, en
       </div>
       <div className="db-tools">
         {optionButton}
-        {onTemplate ? <NewNoteButton className="db-action db-primary" onNew={() => date ? createOn(todayDateKey()) : create()}
-          onTemplate={() => onTemplate(date ? { ...entryValues(config), [date.id]: todayDateKey() } : entryValues(config))} /> : null}
+        {onTemplate && onCreate && <NewNoteButton className="db-action db-primary" onNew={() => onCreate(newValues())}
+          onTemplate={() => onTemplate(newValues())} />}
       </div>
     </div>)}
     {options && createPortal(<DatabaseDialog label={view.name} anchor={options} className="db-command-menu" onClose={()=>setOptions(undefined)}>
@@ -661,18 +674,18 @@ export function DatabaseView({ embedded, positionKey, notebookId, id, config, en
     {view.type === 'gallery' && <DatabaseGallery notebookId={notebookId} fields={cardFields} rows={rows} onOpen={onOpen} filtered={entries.length!==rows.length}/>}
     {view.type === 'timeline' && date && <DatabaseTimeline key={view.id} fields={cardFields} rows={rows} property={date}
       endProperty={properties.find(field=>field.type==='date' && field.id===view.endDateId)}
-      onOpen={onOpen} onCreate={embedded?.readOnly ? undefined : createOn} onEdit={edit} filtered={entries.length!==rows.length}/>}
+      onOpen={onOpen} onCreate={createOn} onEdit={edit} filtered={entries.length!==rows.length}/>}
     {(view.type === 'calendar' || (view.type === 'timeline' && !date)) && (date ? <DatabaseCalendar key={view.id}
       positionKey={positionKey && [positionKey, id, view.id, 'calendar'].join(':')} rows={rows} property={date}
       fields={cardFields.filter(property => property.type !== 'icon')} icon={cardFields.some(property => property.type === 'icon')}
-      onOpen={onOpen} onToggle={changeValue} onCreate={embedded?.readOnly ? undefined : createOn} onMove={embedded?.readOnly ? undefined : (id, value) => changeValue(id, date, value)} />
+      onOpen={onOpen} onToggle={changeValue} onCreate={createOn} onMove={embedded?.readOnly ? undefined : (id, value) => changeValue(id, date, value)} />
       : <div className="db-table-message"><Button className="db-action" onClick={() => {
         void onConfig(current => calendarDate(view, current.properties) ? current : {
           ...current, properties: [...current.properties, makeProperty('date', t("Data"))],
         }).catch(() => setError(t("Nie udało się dodać daty.")));
       }}><Plus size={16} aria-hidden="true" /> {t("Dodaj datę")}</Button></div>)}
     {view.type === 'board' && (group ? <DatabaseBoard key={view.id + ':' + group.id} property={group} fields={cardFields}
-        rows={rows} onEdit={edit} onOpen={onOpen} onCreate={patch=>onCreate({...entryValues(config),...patch})}
+        rows={rows} onEdit={edit} onOpen={onOpen} onCreate={quickAdd}
         subGroup={properties.find(field=>field.id===view.subGroupBy && field.id!==group.id)} onChange={changeValue}
         onReorder={(from, to) => reorderGroups(group, from, to)} /> : <div className="db-table-message"><Button className="db-action" onClick={() => {
           const property = makeProperty('status', 'Status');

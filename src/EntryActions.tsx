@@ -10,7 +10,7 @@ import { DestinationDialog } from './NotebookPrompts';
 import { Button } from './ui';
 
 export type BatchHandler = (source: string, ids: string[], change: EntryChange) => Promise<void>;
-export const EntryHost = createContext<{ notes: Note[]; run: BatchHandler } | null>(null);
+export const EntryHost = createContext<{ notes: Note[]; run: BatchHandler; insert: (note: Note) => Promise<void> } | null>(null);
 const selection = createContext<Set<string> | null>(null);
 export function useEntryMarker() {
   const picked = useContext(selection);

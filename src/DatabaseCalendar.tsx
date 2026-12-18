@@ -1,8 +1,11 @@
+import { DragTouchSensor } from './useRowReordering';
+import { isQuickEntry } from './QuickEntry';
+import { DatabaseScrollbar } from './DatabaseScrollbar';
 import { useEntryMarker } from './EntryActions';
 import { useLanding } from './useLanding';
 import { dateFormatter, t } from './language';
 import {
-  closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable,
+  closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, useDraggable, useDroppable,
   useSensor, useSensors, type CollisionDetection, type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import { CalendarDays, List, ChevronLeft, ChevronRight, GripVertical, Plus, Square, SquareCheck } from 'lucide-react';
@@ -69,8 +72,9 @@ function CalendarCard({ row, day, icon, fields, onOpen, onToggle, movable, agend
 }) {
   const marker = useEntryMarker();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
-    id: row.note.id, data: { day }, disabled: !movable,
+    id: row.note.id, data: { day }, disabled: !movable || isQuickEntry(row),
   });
+  if (isQuickEntry(row)) return <article className="db-calendar-card">{row.quickTitle}</article>;
   const title = noteTitle(row.note);
   const label = <>{icon && <NoteIcon value={noteIcon(row.note)} size={14} />}<span>{title}</span></>;
   const values = fields.flatMap(property => {
@@ -189,7 +193,7 @@ export function DatabaseCalendar({ positionKey, rows, property, onCreate, onMove
   const weekList = useRef<HTMLDivElement>(null);
   const anchor = useRef<ScrollAnchor | null>({ week: monday(selected), offset: 0, reveal: selected });
   const lastGrid = useRef<ScrollAnchor | null>(null);
-  const restoredTop = useRef<number | null>(null);
+  const lastScrollTop = useRef<number | null>(null);
   const { grouped, unscheduled } = useMemo(() => {
     const days = new Map<string, Row[]>();
     const unscheduled: Row[] = [];
@@ -208,7 +212,7 @@ export function DatabaseCalendar({ positionKey, rows, property, onCreate, onMove
     return { grouped: days, unscheduled };
   }, [rows, property]);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 9 } }),
+    useSensor(DragTouchSensor, { activationConstraint: { delay: 180, tolerance: 9 } }),
     useSensor(KeyboardSensor, { coordinateGetter: calendarKeyboardCoordinates }));
   const collisionDetection: CollisionDetection = args => {
     if (!args.pointerCoordinates) return closestCenter(args);
@@ -226,7 +230,7 @@ export function DatabaseCalendar({ positionKey, rows, property, onCreate, onMove
     const element = weekList.current?.querySelector<HTMLElement>(`[data-week="${week}"]`);
     if (element) {
       viewport.current.scrollTop = element.offsetTop - weekdaysRow.current.offsetHeight + offset;
-      restoredTop.current = viewport.current.scrollTop;
+      lastScrollTop.current = viewport.current.scrollTop;
       if (reveal !== undefined) {
         const cell = element.querySelector<HTMLElement>('[data-date="' + dateKey(reveal) + '"]');
         if (cell) viewport.current.scrollLeft = cell.offsetLeft - (viewport.current.clientWidth - cell.offsetWidth) / 2;
@@ -244,8 +248,8 @@ export function DatabaseCalendar({ positionKey, rows, property, onCreate, onMove
 
   function scroll() {
     const area = viewport.current;
-    if (!area || !weekdaysRow.current || !weekList.current || anchor.current || restoredTop.current === area.scrollTop) return;
-    restoredTop.current = null;
+    if (!area || !weekdaysRow.current || !weekList.current || anchor.current || lastScrollTop.current === area.scrollTop) return;
+    lastScrollTop.current = area.scrollTop;
     const top = area.scrollTop + weekdaysRow.current.offsetHeight;
     const visible = Array.from(weekList.current.children).find((element): element is HTMLElement =>
       element instanceof HTMLElement && element.offsetTop + element.offsetHeight > top + 1);
@@ -281,6 +285,15 @@ export function DatabaseCalendar({ positionKey, rows, property, onCreate, onMove
   </section>;
   const [shown, setShown] = useState(14);
   useEffect(() => setShown(14), [selected]);
+  // A linked calendar may prefill a filter date outside its current window.
+  const first = rows[0];
+  const draftDate = first && isQuickEntry(first) && readCell(first, property);
+  const draftKey = typeof draftDate === 'string' ? draftDate.slice(0, 10) : undefined;
+  useLayoutEffect(() => {
+    if (!draftKey || !grouped.has(draftKey)) return;
+    const day = Date.parse(draftKey) / dayMs;
+    if (agenda ? !upcoming.slice(0, shown).includes(draftKey) : day < range.from || day >= range.to) jumpTo(day);
+  }, [draftKey, agenda, range, shown, upcoming, grouped]);
   return <DndContext sensors={sensors} collisionDetection={collisionDetection}
     onDragStart={({ active, activatorEvent }) => {
       landing.pickup(activatorEvent);
@@ -371,6 +384,7 @@ export function DatabaseCalendar({ positionKey, rows, property, onCreate, onMove
           </div>
         </div>
       </div>
+      <DatabaseScrollbar viewport={viewport}/>
     </div>}
     <DragOverlay dropAnimation={landing.land}>{dragged && <div className="db-card db-drag-preview">
       {card.icon && <NoteIcon value={noteIcon(dragged.note)} size={15} />}{noteTitle(dragged.note)}

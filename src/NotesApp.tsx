@@ -1184,7 +1184,11 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
             if (!current?.enabled) throw new Error('Missing database');
             return edit(current);
           }))}
-          onCreateEntry={(values,source) => createNote(source ?? activeNote.id, values)}
+          onCreateEntry={values => createNote(activeNote.id, values)}
+          onInsertEntry={async entry => {
+            await insertNote(notebookId, entry);
+            setNotes(current => [...(current ?? []), entry].sort(compareNotes));
+          }}
           onEntryTemplate={values => setTemplatePicker({ parentId: activeNote.id, values })}
           onFollowNote={followNote} />
       ) : (

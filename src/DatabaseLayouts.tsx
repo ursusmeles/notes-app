@@ -1,3 +1,5 @@
+import { isQuickEntry } from './QuickEntry';
+import { DatabaseScrollbar } from './DatabaseScrollbar';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { CellValue } from './DatabaseCells';
@@ -58,23 +60,38 @@ export function DatabaseTimeline({ property, endProperty, fields, rows, filtered
   // Keep the mounted ruler bounded even if two entries are years apart.
   const from = anchor.day - 28;
   const [range, setRange] = useState({ left:anchor.day, right:anchor.day + 7 });
-  function measure() {
-    const pane = viewport.current;
-    const label = pane?.querySelector<HTMLElement>('.db-timeline-label');
-    const cell = pane?.querySelector<HTMLElement>('.db-timeline-day');
-    if (!pane || !cell?.offsetWidth || !label) return;
-    const left = from + Math.floor(pane.scrollLeft / cell.offsetWidth);
-    const right = from + Math.ceil((pane.scrollLeft + pane.clientWidth - label.offsetWidth) / cell.offsetWidth) - 1;
-    setRange(before => before.left === left && before.right === right ? before : {left,right});
-  }
   useLayoutEffect(() => {
     const pane = viewport.current!;
     const day = pane.querySelector<HTMLElement>('.db-timeline-day')!;
+    const label = pane.querySelector<HTMLElement>('.db-timeline-label')!;
+    let lastLeft = -1;
+    let timer: number | undefined;
+    function measure() {
+      const width = day.offsetWidth;
+      if (!width) return;
+      lastLeft = pane.scrollLeft;
+      const left = from + Math.floor(lastLeft / width);
+      const right = from + Math.ceil((lastLeft + pane.clientWidth - label.offsetWidth) / width) - 1;
+      setRange(before => before.left === left && before.right === right ? before : {left,right});
+    }
+    // Date bars stay mounted across the ruler. Only the month and offscreen
+    // jump buttons need updating when horizontal movement settles.
+    function scrolled() {
+      if (pane.scrollLeft === lastLeft) return;
+      lastLeft = pane.scrollLeft;
+      clearTimeout(timer);
+      timer = window.setTimeout(measure, 80);
+    }
     pane.scrollLeft = 26 * day.offsetWidth;
+    pane.addEventListener('scroll', scrolled, { passive: true });
     const observer = new ResizeObserver(measure);
     observer.observe(pane);
     measure();
-    return () => observer.disconnect();
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      pane.removeEventListener('scroll', scrolled);
+    };
   }, [anchor]);
 
   function step(months: number) {
@@ -103,7 +120,7 @@ export function DatabaseTimeline({ property, endProperty, fields, rows, filtered
         <Button className="db-square" aria-label={t('Następny miesiąc')} onClick={() => step(1)}><ChevronRight size={16}/></Button>
       </div>
     </div>
-    <div className="db-timeline-scroll" tabIndex={0} role="region" aria-label={t('Oś czasu')} ref={viewport} onScroll={measure}>
+    <div className="db-timeline-scroll" tabIndex={0} role="region" aria-label={t('Oś czasu')} ref={viewport}>
       <div className="db-timeline-grid" style={{ '--timeline-days':dayCount } as CSSProperties}>
         <div className="db-timeline-row db-timeline-ruler">
           <div className="db-timeline-label">{property.name}{endField && ' – ' + endField.name}</div>
@@ -133,6 +150,10 @@ export function DatabaseTimeline({ property, endProperty, fields, rows, filtered
           const clipped = min !== undefined && max !== undefined && (min > range.right || max < range.left);
           const left = Math.max(0, (min ?? from) - from);
           const right = Math.min(dayCount, (max ?? from) - from + 1);
+          if (isQuickEntry(row)) return <div className="db-timeline-row" key={row.note.id}>
+            <div className="db-timeline-label">{row.quickTitle}</div>
+            {start !== undefined && right > left && <span className="db-timeline-span" style={{ gridColumn: left + 2 }}/>}
+          </div>;
           return <div className="db-timeline-row" key={row.note.id} {...marker(row.note.id)}>
             <div className="db-timeline-label">
               <button type="button" className="db-timeline-title" data-note-open-id={row.note.id}
@@ -151,20 +172,22 @@ export function DatabaseTimeline({ property, endProperty, fields, rows, filtered
                 </span>)}
               </div>}
             </div>
-            {min !== undefined && max !== undefined && (clipped ?
+            {min !== undefined && clipped &&
               <button className="db-timeline-jump" type="button" aria-label={t('Pokaż na osi czasu: {0}',title)}
-                onClick={() => jump({ day:min })}>{min > range.right ? <ChevronRight size={16}/> : <ChevronLeft size={16}/>}</button>
-              : <button className="db-timeline-span" data-color={color} type="button" aria-label={t("Otwórz: {0}",title)}
+                onClick={() => jump({ day:min })}>{min > range.right ? <ChevronRight size={16}/> : <ChevronLeft size={16}/>}</button>}
+            {min !== undefined && max !== undefined && right > left &&
+              <button className="db-timeline-span" tabIndex={clipped ? -1 : undefined} aria-hidden={clipped || undefined} data-color={color} type="button" aria-label={t("Otwórz: {0}",title)}
                 title={title} data-invalid={reversed || undefined}
-                style={{ gridColumn: (left+2) + ' / span ' + (right-left) }} onClick={() => onOpen(row.note.id)}>
+                style={{ gridRow: 1, gridColumn: (left+2) + ' / span ' + (right-left) }} onClick={() => onOpen(row.note.id)}>
                 {right-left > 2 && <span>{title}</span>}
-              </button>)}
+              </button>}
           </div>;
         })}
         {todayIndex >= 0 && todayIndex < dayCount && <span className="db-timeline-today" aria-hidden="true"
           style={{ left: 'calc(var(--name-width) + ' + (todayIndex + .5) + ' * var(--day-width))' }}/>}
       </div>
     </div>
+    <DatabaseScrollbar viewport={viewport}/>
     {!rows.length && filtered && <p className="db-list-empty">{t('Brak wpisów pasujących do filtrów.')}</p>}
   </div>;
 }

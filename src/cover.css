@@ -37,16 +37,20 @@
 .cover-actions .db-action { font-size: 12px; }
 .cover-actions .db-action > .button-face { min-block-size: 28px; padding-inline: var(--space-2); }
 .cover-actions button:focus-visible { outline: 2px solid var(--accent-text); border-radius: var(--radius); }
-@media (hover: hover) and (pointer: fine) {
-  .note-cover:not(:hover, :has(:focus-visible)) .cover-actions:not([data-cropping]) {
-    opacity: 0;
-    pointer-events: none;
-  }
+.notes-layout[data-desktop] .note-cover:not(:hover, :has(:focus-visible)) .cover-actions:not([data-cropping]) {
+  opacity: 0;
+  pointer-events: none;
 }
-@media (pointer: coarse) {
-  .cover-actions .db-action > .button-face { min-block-size: 36px; }
-  .cover-actions:not([data-cropping]) .button-face > span { display: none; }
-  .cover-actions:not([data-cropping]) .button-face { min-inline-size: 36px; }
+.notes-layout:not([data-desktop]) .cover-actions .button-face {
+  min-inline-size: var(--tap);
+  min-block-size: var(--tap);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notes-layout:not([data-desktop]) .cover-actions {
+    transition: opacity var(--quick-open) var(--ease-circ-out), transform var(--quick-open) var(--ease-circ-out);
+    transform-origin: top right;
+    @starting-style { opacity: 0; transform: scale(.96); }
+  }
 }
 .cover-error {
   position: absolute;

@@ -1,3 +1,4 @@
+import { isQuickEntry } from './QuickEntry';
 import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { OptionChip } from './DatabaseCells';
@@ -44,7 +45,11 @@ function partition(rows: Row[], property: Property, board: boolean, targets?: Ma
   for (const row of rows) {
     const value = readCell(row, property);
     if (Array.isArray(value) && value.length) {
-      for (const id of new Set(value)) add(id).rows.push(row);
+      // Multi-value entries can appear several times, but only one title can have focus.
+      for (const id of new Set(value)) {
+        add(id).rows.push(row);
+        if (isQuickEntry(row)) break;
+      }
       continue;
     }
     const key = Array.isArray(value) || typeof value === 'string' && !value.trim() ? null
@@ -73,7 +78,7 @@ export function useRowGroups(rows: Row[], property?: Property, board = false) {
   return groups.map(group => {
     const key = JSON.stringify([group.property.id, group.id]);
     return {
-      ...group, closed: closed.has(key),
+      ...group, closed: closed.has(key) && !group.rows.some(isQuickEntry),
       toggle: () => setClosed(before => {
         const next = new Set(before);
         if (!next.delete(key)) next.add(key);

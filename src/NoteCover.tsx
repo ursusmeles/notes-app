@@ -37,9 +37,10 @@ function Credit({ author, authorUrl }: { author: string; authorUrl: string }) {
   </figcaption>;
 }
 
-export function EditableCover({ cover, onOpen, onSave }: {
-  cover: Cover; onOpen: () => void; onSave: (cover: Cover) => Promise<boolean>;
+export function EditableCover({ cover, desktop, onOpen, onSave }: {
+  cover: Cover; desktop?: boolean; onOpen: () => void; onSave: (cover: Cover) => Promise<boolean>;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const [position, setPosition] = useState<CoverPosition>();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -51,7 +52,22 @@ export function EditableCover({ cover, onOpen, onSave }: {
     if (cropping) frame.current?.focus({ preventScroll: true });
   }, [cropping]);
 
+  useEffect(() => {
+    if (!expanded) return;
+    const figure = frame.current?.closest('.note-cover');
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !figure?.contains(event.target)) setExpanded(false);
+    }
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('focusin', dismissOutside, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('focusin', dismissOutside, true);
+    };
+  }, [expanded]);
+
   function finish() {
+    setExpanded(false);
     setPosition(undefined);
     setFailed(false);
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
@@ -71,17 +87,24 @@ export function EditableCover({ cover, onOpen, onSave }: {
 
   return <NoteCover cover={position ? { ...cover, ...position } : cover} frameRef={frame}
     onCrop={cropping && !saving ? setPosition : undefined}
-    onCancel={cropping ? () => { if (!saving) finish(); } : undefined}>
-    {!cropping && <button type="button" className="cover-open" aria-label={t("Zmień okładkę")} onClick={onOpen} />}
-    <div className="cover-actions" data-cropping={cropping || undefined}>
+    onCancel={cropping || expanded ? () => { if (!saving) finish(); } : undefined}>
+    {!cropping && <button type="button" className="cover-open" ref={desktop ? undefined : trigger}
+      aria-label={desktop ? t("Zmień okładkę") : t("Opcje okładki")} aria-expanded={desktop ? undefined : expanded}
+      onClick={desktop ? onOpen : () => setExpanded(open => !open)} />}
+    {(desktop || expanded || cropping) && <div className="cover-actions" data-cropping={cropping || undefined}>
       {cropping ? <>
         <Button className="db-action" disabled={saving} onClick={finish}>{t("Anuluj")}</Button>
         <Button className="db-action db-primary" disabled={saving} onClick={() => void save()}>{t("Zapisz")}</Button>
-      </> : <Button ref={trigger} className="db-action" aria-label={t("Zmień kadr")}
-        onClick={() => setPosition({ x: cover.x, y: cover.y })}>
-        <Crop size={14} aria-hidden="true" /><span>{t("Zmień kadr")}</span>
-      </Button>}
-    </div>
+      </> : <>
+        {!desktop && <Button className="db-action" aria-label={t("Zmień okładkę")} onClick={onOpen}>
+          <ImagePlus size={17} aria-hidden="true" />
+        </Button>}
+        <Button ref={desktop ? trigger : undefined} className="db-action" aria-label={t("Zmień kadr")}
+          onClick={() => { setExpanded(false); setPosition({ x: cover.x, y: cover.y }); }}>
+          <Crop size={desktop ? 14 : 17} aria-hidden="true" />{desktop && <span>{t("Zmień kadr")}</span>}
+        </Button>
+      </>}
+    </div>}
     {failed && <span className="cover-error" role="alert">{t("Nie udało się zapisać okładki. Spróbuj ponownie.")}</span>}
   </NoteCover>;
 }

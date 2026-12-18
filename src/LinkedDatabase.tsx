@@ -3,7 +3,7 @@ import { Search, X } from 'lucide-react';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { DatabaseView } from './DatabaseView';
 import { DatabaseDialog } from './DatabaseCells';
-import { readDatabaseData, type Database, type Property, type Value, type Values } from './databaseModel';
+import { readDatabaseData, type Database, type Property, type Value } from './databaseModel';
 import { decodeLayout, insertLinkedDatabase, type MountedDatabase } from './linkedView';
 import { noteTitle, type Note } from './noteModel';
 import { t } from './language';
@@ -41,9 +41,9 @@ export function DatabasePicker({editor,notes,close}:{editor:EditorView;notes:Not
   </DatabaseDialog>;
 }
 
-export function LinkedDatabase({item,notes,notebookId,reading,open,create,revise,update}:{
+export function LinkedDatabase({item,notes,notebookId,reading,open,revise,update}:{
   item:MountedDatabase;notes:Note[];notebookId:string;reading:boolean;open:(id:string)=>void;
-  create:(values:Values,source:string)=>void;revise:(id:string,edit:(db:Database)=>Database)=>Promise<void>;
+  revise:(id:string,edit:(db:Database)=>Database)=>Promise<void>;
   update:(id:string,property:Property,value:Value)=>Promise<void>;
 }) {
   const source = notes.find(n=>n.id===item.source);
@@ -67,6 +67,6 @@ export function LinkedDatabase({item,notes,notebookId,reading,open,create,revise
   }
   return <DatabaseView id={item.source} notebookId={notebookId} config={config} entries={entries}
     embedded={{name:noteTitle(source),remove:()=>item.change(null),readOnly:reading}}
-    onOpen={open} onCreate={values=>{if (!reading) create(values,item.source);}} onConfig={configure}
+    onOpen={open} onConfig={configure}
     onValue={(id,field,value)=>!reading || field.type==='checkbox' ? update(id,field,value) : Promise.resolve()}/>;
 }

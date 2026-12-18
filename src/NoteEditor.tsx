@@ -119,7 +119,8 @@ type EditorProps = {
   onDatabaseValue: (id: string, property: Property, value: Value) => Promise<void>;
   onBatch: BatchHandler;
   onSourceConfig: (id:string, edit:(db:Database)=>Database)=>Promise<void>;
-  onCreateEntry: (values: Values, source?:string) => void;
+  onCreateEntry: (values: Values) => void;
+  onInsertEntry: (entry: Note) => Promise<void>;
   onEntryTemplate: (values: Values) => void;
   onSaveTemplate?: (note: Note) => void;
   libraryLabel?: string;
@@ -155,7 +156,7 @@ function refreshAndroidFocus(view: EditorView, field: HTMLTextAreaElement, after
 
 export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMove, onChild, onAppend, onExtraction, titleRequest, positionKey, match, onMatch, notebookId, connection, note, databaseNote, pinned, onTogglePin, drawerOpen, desktop, onToggleSidebar, tabs,
   onEditingChange, onSaved, onRecovery, ancestors, childrenNotes, notebookNotes, onOpenNotes, onFollowNote,
-  onArchive, onShareSync, onDelete, onPlaceNested, onChangeNestedType, onDatabase, onDatabaseValue, onCreateEntry, onEntryTemplate, onBatch, onSourceConfig,
+  onArchive, onShareSync, onDelete, onPlaceNested, onChangeNestedType, onDatabase, onDatabaseValue, onCreateEntry, onInsertEntry, onEntryTemplate, onBatch, onSourceConfig,
   onSaveTemplate, onOpenLibrary, libraryLabel, inTemplateLibrary, onOpenTab, onFiles, ref }: EditorProps) {
   const root = useRef<HTMLDivElement>(null);
   const breadcrumbs = useRef<HTMLDivElement>(null);
@@ -749,7 +750,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
   const closePanel = () => setPanel(undefined);
   return (
     <DatabaseRelations notes={activeNotes} onOpen={id=>followLink.current(id)}>
-    <EntryHost.Provider value={{notes:activeNotes,run:onBatch}}>
+    <EntryHost.Provider value={{notes:activeNotes,run:onBatch,insert:onInsertEntry}}>
     <main data-current-note={note.id} data-reading={reading || undefined} className="screen editor-screen" data-dock={showDock} data-note-font={font} data-database={database || undefined}>
       {tabs}
       <header className="editor-nav">
@@ -861,7 +862,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
         }}
         onBlur={desktop ? event => { if (!event.currentTarget.contains(event.relatedTarget)) onEditingChange(false); } : undefined}>
         {cover && (reading || coverOpen ? <NoteCover cover={cover} /> :
-          <EditableCover cover={cover} onOpen={openCover} onSave={saveCover} />)}
+          <EditableCover cover={cover} desktop={desktop} onOpen={openCover} onSave={saveCover} />)}
         <NoteHeading icon={noteIcon({ ...note, icon }, database)} title={title} request={reading ? undefined : titleRequest} openIcon={reading ? undefined : openIcon}
           change={reading ? undefined : value => { setTitle(value); saveChange({ title: value }); }} next={reading ? undefined : advance} />
         {fields.length > 0 && <EntryProperties key={propertiesKey} storageKey={propertiesKey} reading={reading}
@@ -923,8 +924,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
         <PageLinkPicker entries={entries} version={indexVersion} currentId={note.id} headings={headings} create={onChild} view={childLayout.editor} notes={notebookNotes} trigger={pageTrigger} request={pageRequest} onClose={() => setPageRequest(null)} /> : null}
       {choosingDatabase && childLayout && <DatabasePicker editor={childLayout.editor} notes={activeNotes} close={()=>chooseDatabase(false)}/>}
       {linkedViews.map(item => createPortal(<LinkedDatabase item={item} notes={activeNotes} notebookId={notebookId}
-        reading={reading} open={id=>followLink.current(id)} update={onDatabaseValue} revise={onSourceConfig}
-        create={(values,source)=>void afterSave(()=>onCreateEntry(values,source))}/>, item.element, 'db-'+item.key))}
+        reading={reading} open={id=>followLink.current(id)} update={onDatabaseValue} revise={onSourceConfig}/>, item.element, 'db-'+item.key))}
       {pageIcons.map(({ id, element, key }) => {
         const target = linkedNotes?.get(id);
         const icon = noteIcon(target);

@@ -1,3 +1,4 @@
+import { isQuickEntry } from './QuickEntry';
 import type { Root, RootContent } from 'mdast';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import remarkParse from 'remark-parse';
@@ -109,6 +110,10 @@ const GalleryCard = memo(function GalleryCard({ row, picture, icon, details, onO
   row: Row; picture?: Preview; icon: boolean; details: Property[]; onOpen: (id: string) => void;
 }) {
   const marker = useEntryMarker();
+  if (isQuickEntry(row)) return <article className="db-gallery-card">
+    <div className="db-gallery-media"><NoteIcon value={noteIcon(row.note)} size={28}/></div>
+    {row.quickTitle}
+  </article>;
   const { note } = row;
   const preview = picture?.version === note.updatedAt ? picture : undefined;
   const values = details.flatMap(property => {

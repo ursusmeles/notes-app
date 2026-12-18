@@ -73,7 +73,7 @@ In prose, `--` becomes an em dash and a spaced hyphen becomes an en dash. Notes 
 
 Tap the icon beside the title to search for an emoji or choose a line icon. Open the note’s three-dot menu for the following options.
 
-- **Add cover** opens **Illustrations** with 13 offline covers. Choose **File** to upload an image or **Unsplash** to search photos if your server supports it. Click an existing cover to change it. To adjust the crop, hover over the cover and choose **Change crop**, or tap the crop icon on a touchscreen. Drag the image, then choose **Save** or **Cancel**.
+- **Add cover** opens **Illustrations** with 13 offline covers. Choose **File** to upload an image or **Unsplash** to search photos if your server supports it. On mobile, tap the cover to reveal **Change cover** and **Change crop**. On desktop, click the cover to replace it or hover over it to find **Change crop**. Drag the image to adjust the crop, then choose **Save** or **Cancel**.
 - **Use Geist Mono** or **Use Geist Sans** changes the font for this note. Code stays in monospace.
 - **Copy as** lets you choose **Markdown** or **Plain text**.
 - **Reading mode** hides editing controls. Checklists and toggles stay interactive. Choose **Edit** to resume writing.
@@ -116,6 +116,10 @@ Open the parent note’s three-dot menu and choose **Turn into a database**. Its
 1. Open **View options → Database properties** to add fields such as **Status**, **Date** or **Progress**.
 2. Open **View options → View settings → Layout** and choose **Table**, **List**, **Board**, **Gallery**, **Calendar** or **Timeline**. Each view keeps its own filters, sorting and visible properties.
 3. To show a view in another note, type `/linked`, choose **Link database view** and select the source view. Changing filters affects only this copy. Editing an entry changes the source. **Remove from note** removes the embedded view.
+
+To add an entry in place, tap **+** in a board column, on a calendar day or in a linked view. In **Timeline**, tap a date in the top row. Type a title and press **Enter** or **Done**. Leaving the field also saves a nonempty title. Press **Esc** or leave the title blank to cancel. Use **New** in the main toolbar to open a full note.
+
+Swipe sideways or drag the bar below a wide view to see more columns. With the bar focused, use the arrow keys to scroll or **Home** and **End** to jump to either edge.
 
 **List** works without a checkbox. Add a **Checkbox field** property to turn it into a checklist. The first list view supplies tasks to **All tasks**. Unchecked entries appear first unless you choose another sort. In **View settings → View columns**, set the width of **Title** to **Auto** to align other fields to the right.
 

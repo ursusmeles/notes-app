@@ -1,8 +1,9 @@
+import { DragTouchSensor } from './useRowReordering';
 import { useLanding } from './useLanding';
 import { t, useLanguage } from './language';
 import {
   closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin,
-  TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection,
+  useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection,
 } from '@dnd-kit/core';
 import { CornerDownRight } from 'lucide-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
@@ -92,7 +93,7 @@ export function NotesTree({ notebookId, notes, activeId, open, busy, onOpen, onM
   const blockedDrops = useMemo(() => dragId ? branchIds(notes, [dragId]) : null, [notes, dragId]);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 225, tolerance: 10 } }),
+    useSensor(DragTouchSensor, { activationConstraint: { delay: 225, tolerance: 10 } }),
     useSensor(KeyboardSensor),
   );
   const screenReaderInstructions = { draggable:

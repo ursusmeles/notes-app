@@ -2,6 +2,12 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.6 · 18 December 2026 · Web and Android
+
+- Drag the horizontal scrollbar in wide database views with a mouse or finger. Board and timeline scrolling is smoother.
+- Name new entries directly in a board column, calendar day, timeline or linked view. Press Enter or Done to save without leaving the view.
+- On mobile, tap a cover to reveal the change and crop buttons. Tap again or outside the cover to hide them.
+
 ## 1.6.5 · 18 December 2026 · Android and server
 
 - Android checks GitHub Releases once a day while you use Notes. Tap **Notes → Check for updates** in the sidebar to check sooner. Downloads start only when you tap the update.

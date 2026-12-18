@@ -17,6 +17,7 @@ export const layoutEnglish: Record<string, string> = {
   'Brak baz danych w tym notesie.': 'No databases in this notebook.',
   'Otwórz bazę': 'Open database',
   'Usuń z notatki': 'Remove from note',
+  'Przewijanie w poziomie': 'Scroll horizontally',
   'Nowy wpis': 'New entry',
   'Zaznacz wpisy': 'Select entries',
   'Zaznacz wszystkie': 'Select all',

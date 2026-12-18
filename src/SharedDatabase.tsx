@@ -5,6 +5,7 @@ import type { SharedView } from '../shared/shareView.mjs';
 import { DatabaseCalendar } from './DatabaseCalendar';
 import { CellValue, OptionChip, PropertyIcon } from './DatabaseCells';
 import { columnSize, columnSizes, columnWidth, propertyLabel, readCell, type Property, type Row } from './databaseModel';
+import { HorizontalPane } from './DatabaseScrollbar';
 import { KanbanScroll } from './KanbanScroll';
 import { NoteIcon } from './NoteIcon';
 import { noteTitle } from './noteModel';
@@ -79,7 +80,7 @@ export function SharedDatabase({ view }: { view: SharedView }) {
     </section>;
   }
   return <section className="database-view" data-view="table" aria-label={view.name}>
-    <div className="db-scroll" tabIndex={0} role="region" aria-label={view.name}>
+    <HorizontalPane className="db-scroll" tabIndex={0} role="region" aria-label={view.name}>
       <table className="db-table shared-table" data-fit-columns={view.fields.some(field => field.mobileMin) || undefined} style={{
         '--table-width': `${view.fields.reduce((sum, field) => sum + columnWidth(field.width), 0)}px`,
         '--table-touch-width': `${view.fields.reduce((sum, field) => sum + columnSizes[columnSize(field.width)], 0)}px`,
@@ -95,6 +96,6 @@ export function SharedDatabase({ view }: { view: SharedView }) {
           <div className="db-table-cell"><CellValue property={property} value={readCell(row, property)} readOnly /></div>
         </td>)}</tr>)}</tbody>
       </table>
-    </div>
+    </HorizontalPane>
   </section>;
 }

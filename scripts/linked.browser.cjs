@@ -135,6 +135,14 @@ module.exports = async function linked({browser,pageFor,note,db,read,shot,waitFo
   await embedded.locator('.db-table').waitFor();
   assert.equal(new URL(mobile.url()).hash,'#/note/20');
   await shot(mobile,'linked-table-mobile');
+  await tap('Nowy wpis',embedded);
+  await embedded.locator('.db-table .db-quick-title input:focus').waitFor();
+  await mobile.keyboard.insertText('Rodzaje papieru');
+  await mobile.keyboard.press('Enter');
+  await embedded.getByText('Rodzaje papieru').waitFor();
+  const afterCreate = await read(mobile);
+  assert.equal(afterCreate.find(n=>n.title==='Rodzaje papieru').parentId,'0');
+  assert.ok(!afterCreate.find(n=>n.id==='20').markdown.includes('Rodzaje papieru'));
   await tap('Opcje widoku',embedded);
   await tap('Usuń z notatki');
   await embedded.waitFor({state:'detached'});

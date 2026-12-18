@@ -137,9 +137,13 @@ try {
   await page.waitForFunction(() => document.title === 'Red Peaks · Notes');
   await page.goBack();
   await page.locator('.db-lane-add').first().click();
-  await page.locator('.note-title').fill('Route without a date');
-  await page.waitForFunction(() => document.title === 'Route without a date · Notes');
-  await page.goBack();
+  const entry = page.locator('.db-lane .db-quick-title input:focus');
+  await entry.waitFor();
+  await page.keyboard.insertText('Route without a date');
+  await page.keyboard.press('Enter');
+  await page.locator('.db-card-open').getByText('Route without a date').waitFor();
+  assert.equal(new URL(page.url()).hash, '#/note/atlas');
+  assert.equal(await page.title(), 'Trail atlas · Notes');
   await page.locator('.db-tab').filter({ hasText: 'Calendar' }).click();
   await page.locator('.db-unscheduled').getByText('Route without a date').waitFor();
   await page.goto(base + '/#/note/start');

@@ -3,6 +3,14 @@ import {
 } from '@dnd-kit/core';
 import { useCallback } from 'react';
 
+// dnd-kit installs a window-wide, non-passive touchmove listener for iOS
+// Safari. Chromium can keep swipes off the main thread until a drag starts.
+export class DragTouchSensor extends TouchSensor {
+  static setup() {
+    return navigator.userAgent.includes('Chrome/') ? () => {} : super.setup();
+  }
+}
+
 export function useRowReordering(ids: string[], touchDelay = 150, mouseSensor = MouseSensor, axis: 'horizontal' | 'vertical' = 'vertical') {
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { active, currentCoordinates, context }) => {
     const [backward, forward] = axis === 'horizontal' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
@@ -18,7 +26,7 @@ export function useRowReordering(ids: string[], touchDelay = 150, mouseSensor = 
       : { ...currentCoordinates, y: currentCoordinates.y + nextRect.top - currentRect.top };
   };
   return useSensors(useSensor(mouseSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: touchDelay, tolerance: 8 } }),
+    useSensor(DragTouchSensor, { activationConstraint: { delay: touchDelay, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }));
 }
 
