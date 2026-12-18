@@ -1,4 +1,4 @@
-.paper:has(> .note-cover) { padding-block-start: 0; }
+.paper:has(> .note-cover) { padding-block-start: 2px; }
 .paper > .note-cover { margin-block-end: var(--space-2); }
 .notes-layout:not([data-desktop]) .paper > .note-cover {
   --cover-height-increase: var(--space-1);

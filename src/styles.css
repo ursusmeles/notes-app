@@ -781,6 +781,11 @@ textarea.note-title {
 
 .child-links { display: grid; gap: var(--space-1); list-style: none; margin: var(--space-3) 0 0; padding: 0; }
 .child-link { width: 100%; color: var(--muted); touch-action: pan-y; }
+:is(.tree-row, .pinned-note, .child-link)[data-content-drop] {
+  border-radius: var(--radius);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--accent-text);
+}
 .child-link > .button-face {
   display: grid;
   grid-template-columns: 19px minmax(0, 1fr) 14px;

@@ -21,6 +21,14 @@ try {
     if (!request.url().startsWith(base + '/') || request.method() !== 'GET' ||
         request.url().includes('/api/')) errors.push('Unexpected request');
   });
+  await context.addInitScript(() => {
+    window.showDirectoryPicker = () => { throw new Error('Demo requested a folder'); };
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (name, ...args) => {
+      if (name === 'notes-markdown') throw new Error('Demo accessed a folder');
+      return open(name, ...args);
+    };
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on('pageerror', e => errors.push(e.message));
@@ -41,6 +49,8 @@ try {
   await page.keyboard.press('Control+Home');
   await page.keyboard.type('Test frame. ');
   await options.click();
+  assert.equal(await page.locator('.markdown-folder').count(), 0);
+  assert.ok(!(await page.evaluate(() => indexedDB.databases())).some(db => db.name === 'notes-markdown'));
   const repository = 'https://github.com/ursusmeles/notes-app';
   const links = [repository + '/releases/latest/download/Notes.apk', repository + '/blob/main/docs/self-hosting.md', repository];
   await page.locator('.demo-links').waitFor();

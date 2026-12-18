@@ -44,6 +44,7 @@ import { useNotebookTabs } from './useNotebookTabs';
 import { browserTarget, useNoteHistory } from './useNoteHistory';
 import { tabLibrarySection, type LibrarySection, type NoteTab } from './tabSession';
 import { Button, SidebarButton, closeOnBackdrop, useModal } from './ui';
+import { MarkdownWorkspace } from './MarkdownWorkspace';
 import { NotebookPicker } from './NotebookPicker';
 import { DeleteNoteDialog } from './DeleteNoteDialog';
 import './desktop.css';
@@ -99,8 +100,9 @@ export function NotesApp({ demo }: { demo?: Demo }) {
     };
   }, [demo]);
   const notebook = registry.notebooks.find(n => n.id === registry.activeId);
-  return <NotebookScreen demo={demo} key={notebook?.id ?? 'empty'} notebook={notebook} registry={registry}
+  const screen = <NotebookScreen demo={demo} key={notebook?.id ?? 'empty'} notebook={notebook} registry={registry}
     pickerOpen={pickerOpen} setPickerOpen={setPickerOpen} />;
+  return demo || import.meta.env.MODE === 'demo' ? screen : <MarkdownWorkspace>{screen}</MarkdownWorkspace>;
 }
 
 function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }: {
@@ -352,6 +354,27 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
     }
     return firstRoot ?? (dailyEnabled && visibleNotes.length ? 'daily' : archivedNotes.length ? 'archive' : null);
   }
+
+  useEffect(() => {
+    function fromFolder(event: Event) {
+      const detail = (event as CustomEvent<{notebook: string; before?: Note; updates: Note[]}>).detail;
+      if (detail.notebook !== notebookId) return;
+      const { before, updates } = detail;
+      const changed = new Set(updates.map(n => n.id));
+      setNotes(previous => [...(previous ?? []).filter(n => !changed.has(n.id)), ...updates].sort(compareNotes));
+      const active = updates.find(n => n.id === selected.current);
+      if (active && before) {
+        const draft = editor.current?.getDraft();
+        if (draft && draft.updatedAt > before.updatedAt) return;
+        setSelection(active);
+        setEditorVersion(v => v + 1);
+      } else if (!selected.current && !blankTab.current) {
+        setSelection(current => current ?? updates[0] ?? null);
+      }
+    }
+    window.addEventListener('notes-folder-edit', fromFolder);
+    return () => window.removeEventListener('notes-folder-edit', fromFolder);
+  }, [notebookId]);
 
   const capturedDuringLoad = useRef(new Map<string, Note>());
   async function loadNotes() {

@@ -18,9 +18,19 @@ Export local notebooks before uninstalling. If you [build your own APK](developm
 2. Click the **App available** icon in the address bar and choose **Install**. If the icon is missing, open **… → More tools → Apps → Install this site as an app**.
 3. Notes opens in its own window. Let it finish loading once before going offline. You can reopen it from your computer’s app launcher or from `edge://apps`.
 
-Click **New** in the sidebar, type a title and press Enter. To join an existing notebook, click the notebook name at the bottom of the sidebar, then **Join with a key**. Enter the site address and invitation key and click **Join**.
+Click **New** in the sidebar, type a title and press Enter. To move blocks, drag the grip onto a note in the sidebar or the list of subnotes. They go to the bottom. A task joins an existing checklist there. To join an existing notebook, click the notebook name at the bottom of the sidebar, then **Join with a key**. Enter the site address and invitation key and click **Join**.
 
 Notes saves local notebooks in your Edge profile. [Export them](#sync-share-and-export) before clearing site data. To finish an update, close all Notes windows and tabs, then reopen the app online.
+
+### Edit local Markdown files
+
+1. In desktop Edge or Chrome, or in the Android app, open the notebook list at the bottom of the sidebar.
+2. Select **Connect folder** under **Markdown folder**. Choose an empty, private folder on this device. Anyone with access to it can read your notes.
+3. Notes creates a folder for each notebook. Edit a file in any text editor, or add a new `.md` file to create a note. Keep the `notes-id` line. To rename a note, edit its title in Notes or the quoted `title` in the file.
+
+Notes checks the folder while open and when you return. Offline edits sync with your server when you reconnect. If both copies changed, Notes keeps a recovered copy. Delete notes in Notes. Missing files are recreated. Disconnecting leaves the files on your device.
+
+The files contain titles and Markdown. Notebooks keep the hierarchy, database settings, covers and attachments. Use [Export](#sync-share-and-export) for a full backup.
 
 ### Keep your demo notes
 

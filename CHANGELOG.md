@@ -2,6 +2,12 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.0 · 18 December 2026 · Web and Android
+
+- [Connect a Markdown folder](docs/guide.md#edit-local-markdown-files) on desktop or Android. Edit notes in either app or any text editor. The demo stays in the browser.
+- Drop blocks onto a subnote or a sidebar note to append them. Tasks, bullets and numbered items continue a matching list.
+- Covers have a small gap below the toolbar.
+
 ## 1.5.6 · 16 December 2026 · Web and Android
 
 - The demo menu and **Getting started** link to the Android APK, self-hosting guide and GitHub. Both explain how to keep your demo notebook.

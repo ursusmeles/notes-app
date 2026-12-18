@@ -73,13 +73,20 @@ async function verify(editor, phone) {
 }
 
 module.exports = async function spacing({browser,pageFor,note}) {
+  const fixture = await browser.newPage();
+  const coverImage = await fixture.evaluate(() => document.createElement('canvas').toDataURL('image/webp'));
+  await fixture.close();
   for (const phone of [false,true]) {
-    const page = await pageFor(browser, [note(1,'Weekend w Gdańsku',prose)], phone);
+    const coverData = JSON.stringify({kind:'upload',image:coverImage,x:50,y:50});
+    const page = await pageFor(browser, [{...note(1,'Weekend w Gdańsku',prose),coverData}], phone);
     const editor = page.locator('.ProseMirror');
     if (phone) await page.locator('.tree-row .note-row').first().tap();
     await editor.waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(210);
+    const coverGap = await page.locator('.note-cover').evaluate(cover =>
+      cover.getBoundingClientRect().top - document.querySelector('.editor-nav').getBoundingClientRect().bottom);
+    assert.equal(Math.round(coverGap),2);
     await verify(editor,phone);
     if (process.env.NOTES_PREVIEWS) {
       const name = phone ? 'prose-mobile' : 'prose-desktop';
@@ -121,6 +128,11 @@ module.exports = async function spacing({browser,pageFor,note}) {
   const editor = p.locator('.ProseMirror');
   await editor.locator('.media-grid').waitFor();
   await p.locator('.note-file-block .attachment-row').first().waitFor();
+  await p.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.allSettled(document.getAnimations().filter(a =>
+      a.effect?.getTiming().iterations !== Infinity).map(a => a.finished));
+  });
   const gaps = await editor.evaluate(e => {
     const gap = selector => {
       const el = e.querySelector(selector);

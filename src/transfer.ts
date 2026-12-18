@@ -1,7 +1,7 @@
 import type { Ctx } from '@milkdown/kit/ctx';
 import { editorViewCtx, serializerCtx } from '@milkdown/kit/core';
 import { Step, StepResult } from '@milkdown/kit/prose/transform';
-import { Plugin } from '@milkdown/kit/prose/state';
+import { Plugin, type Selection } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
 import { closeHistory, isHistoryTransaction } from '@milkdown/kit/prose/history';
 import { Fragment } from '@milkdown/kit/prose/model';
@@ -33,9 +33,11 @@ export function extractionHistory(change:(child:Note,create:boolean)=>void) {
 
 // Snapshot before a sheet takes focus. Write the destination first, and only
 // remove text if the source is still exactly the document the user selected.
-export function captureSelection(ctx: Ctx, onlyLink = false) {
+export function captureSelection(ctx: Ctx, onlyLink = false, picked?: Selection) {
   const view = ctx.get(editorViewCtx);
-  const { doc, selection, schema } = view.state;
+  const { doc, schema } = view.state;
+  const selection = picked ?? view.state.selection;
+  if (selection.$from.doc !== doc) return;
   const { $from, empty } = selection;
   let from = selection.from, to = selection.to;
   let content = selection.content().content;

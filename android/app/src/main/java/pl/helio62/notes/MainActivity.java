@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NotesShortcutsPlugin.class);
         if (savedInstanceState != null) NotesShortcutsPlugin.discardShortcut(getIntent());
         registerPlugin(NotebookFilesPlugin.class);
+        registerPlugin(MarkdownFolderPlugin.class);
         super.onCreate(savedInstanceState);
         getBridge().getWebView().setBackgroundColor(getColor(R.color.app_window_background));
     }

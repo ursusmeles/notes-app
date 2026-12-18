@@ -137,10 +137,12 @@ function verticalBlock(blocks: BodyBlock[], y: number, nearest: boolean) {
   return nearest ? candidate : undefined;
 }
 
-export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop, onOpen, context }: {
+export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop, onOpen, context, canAppend, onDropBlocks }: {
   view: ChildLayoutView | null; notes: Note[]; root: RefObject<HTMLDivElement | null>;
   disabled: boolean; reading?: boolean; desktop?: boolean; onOpen: (id: string) => void;
   context: ElementMenuActions;
+  canAppend: (id: string) => boolean;
+  onDropBlocks: (id: string, range: Selection) => Promise<void>;
 }) {
   const [activeId, setActiveId] = useState<string>();
   const [mark, setMark] = useState<DropMark>();
@@ -341,7 +343,36 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     return point;
   }
 
+  // The sidebar lives outside this DndContext. Hit-test both lists at the
+  // pointer, so the preview's width and grab offset cannot change the target.
+  const linkTarget = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => () => linkTarget.current?.removeAttribute('data-content-drop'), []);
+  function targetAtPointer(source?: BodyBlock) {
+    if (!source || !pointer.current) return null;
+    const { x, y } = pointer.current;
+    const link = document.elementFromPoint(x, y)?.closest<HTMLElement>(
+      '.child-link[data-note-open-id], #notes-sidebar .tree-row[data-note-id], #notes-sidebar .pinned-note[data-note-open-id]');
+    const id = link?.dataset.noteOpenId ?? link?.dataset.noteId;
+    if (!link || !id || !canAppend(id)) return null;
+    // Keep the edges available for placing a divider or heading among child links.
+    if (link.classList.contains('child-link') && canMoveToList(source.block) && !draggingSelection.current) {
+      const rect = link.getBoundingClientRect();
+      if (Math.min(y - rect.top, rect.bottom - y) < 7) return null;
+    }
+    return {link, id};
+  }
+
+  function highlight(link: HTMLElement | null) {
+    if (linkTarget.current === link) return;
+    linkTarget.current?.removeAttribute('data-content-drop');
+    link?.setAttribute('data-content-drop', '');
+    linkTarget.current = link;
+  }
+
   function updateMark(event: DragMoveEvent) {
+    const target = targetAtPointer(inBody(String(event.active.id)));
+    highlight(target?.link ?? null);
+    if (target) { setMark(undefined); return; }
     const id = event.over?.id;
     if (!id || id === event.active.id || !view) { setMark(undefined); return; }
     if (id === bodyId) {
@@ -361,17 +392,27 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     } else setMark({ id: String(id), edge: edgeAt(event) });
   }
 
-  function reset() { setActiveId(undefined); setMark(undefined); draggingSelection.current = null; }
+  function reset() { highlight(null); setActiveId(undefined); setMark(undefined); draggingSelection.current = null; }
 
   const landing = useLanding();
   function finish(event: DragEndEvent) {
     const range = draggingSelection.current;
-    reset();
-    if (!event.over || event.active.id === event.over.id || !view) return;
-    const { editor } = view;
     const id = String(event.active.id);
-    const from = rows.find(row => row.id === id);
     const source = inBody(id);
+    const target = targetAtPointer(source);
+    reset();
+    if (!view) return;
+    const { editor } = view;
+    if (source && target) {
+      if (editor.state.doc.nodeAt(source.at) !== source.block) return;
+      const selection = range ?? DesktopBlockSelection.between(editor.state.doc, source.at, source.at);
+      if (selection instanceof DesktopBlockSelection) {
+        landing.destination(onDropBlocks(target.id, selection), () => target.link);
+      }
+      return;
+    }
+    if (!event.over || event.active.id === event.over.id) return;
+    const from = rows.find(row => row.id === id);
     const kept = rows.filter(row => row !== from);
     if (event.over.id === bodyId) {
       const y = pointer.current?.y ?? editor.dom.getBoundingClientRect().top;
@@ -390,9 +431,9 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     }
     if (range) return;
     const row = from ?? (source && canMoveToList(source.block) ? { id, block: source.block } : undefined);
-    const target = kept.findIndex(item => item.id === event.over?.id);
-    if (!row || target < 0) return;
-    kept.splice(target + (edgeAt(event) === 'after' ? 1 : 0), 0, row);
+    const index = kept.findIndex(item => item.id === event.over?.id);
+    if (!row || index < 0) return;
+    kept.splice(index + (edgeAt(event) === 'after' ? 1 : 0), 0, row);
     if (source || kept.some((item, index) => rows[index] !== item)) moveChildRows(editor, kept, source);
   }
 

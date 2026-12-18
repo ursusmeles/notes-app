@@ -1,4 +1,5 @@
-import { withInlineAttachments, markdownWithFiles } from './mediaFiles';
+import { appendBlocks } from './appendBlocks';
+import { fileReference, withInlineAttachments, markdownWithFiles } from './mediaFiles';
 import { readDatabaseData, encodeDatabaseData, setCellValue, type Property, type Value } from './databaseModel';
 import { cacheText } from './searchCache';
 import { dailyId, legacyJournal } from './dailyModel';
@@ -265,6 +266,33 @@ export async function writeNote(notebookId: string, base: Note, note: Note): Pro
   return result;
 }
 
+// The file contains just the title and body. Always take layout, metadata and
+// attachment state from the latest complete record under the normal write lock.
+export async function saveFolderEdit(notebook: string, before: Note | undefined, edit: Note, conflict = false) {
+  let saved!: Note;
+  const updates: Note[] = [];
+  await mutate(notebook, async () => {
+    const [current] = await listNotes(notebook, [edit.id]);
+    if (!!before !== !!current || before?.title !== current?.title || before?.markdown !== current?.markdown) {
+      throw new Error('Note changed during folder sync');
+    }
+    const updatedAt = Math.max(Date.now(), (current?.updatedAt ?? 0) + 1);
+    // Older notes may still have files stored only in their metadata. Make
+    // these visible on the first edit, just as opening them in the editor does.
+    const data = current?.databaseData?.includes('"files"') ? readDatabaseData(current) : undefined;
+    const legacy = data?.config?.enabled ? [] : data?.files?.filter(f => !current?.markdown.includes(fileReference(f)));
+    const markdown = markdownWithFiles(edit.markdown, legacy ?? []);
+    saved = withInlineAttachments({ ...(current ?? edit), updatedAt, title: edit.title, markdown }, current?.markdown);
+    updates.push(saved);
+    if (conflict && current) updates.push({ ...current, id: crypto.randomUUID(), parentId: null,
+      archivedAt: null, updatedAt, title: current.title + t(" (kopia odzyskana)") });
+    await saveRecords(notebook, updates);
+    void cacheText(notebook, [], updates.map(n => n.id));
+  });
+  window.dispatchEvent(new CustomEvent('notes-folder-edit', { detail: { notebook, before, updates } }));
+  return saved;
+}
+
 async function layout(notebookId: string, previous: Note[], next: Note[]) {
   const index = new Map(previous.map((note) => [note.id, note]));
   const changed = next.filter((note) => {
@@ -485,7 +513,7 @@ export function appendMarkdown(notebook: string, id:string, content: string) {
   return changeMarkdown(notebook, id, note => {
     const data = readDatabaseData(note);
     if (data.config?.enabled) throw new Error('Cannot append to a database');
-    const markdown = [markdownWithFiles(note.markdown, data.files ?? []).trimEnd(), content].filter(Boolean).join('\n\n');
+    const markdown = appendBlocks(markdownWithFiles(note.markdown, data.files ?? []), content);
     return withInlineAttachments({ ...note, markdown },note.markdown);
   });
 }

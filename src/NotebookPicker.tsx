@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { NotebookArchive } from '../shared/notebookArchive.mjs';
 import { checkAndroidUpdate } from './androidUpdates';
 import { DatabaseDialog } from './DatabaseCells';
+import { MarkdownControls } from './MarkdownWorkspace';
 import { NotebookAccessPanel } from './NotebookAccessPanel';
 import { exportNotebook, readNotebookFile } from './notebookFiles';
 import {
@@ -123,6 +124,7 @@ export function NotebookPicker({ notebooks, activeId, server, recoverable, syncS
       {recoverable.map(notebook => <Button key={notebook.id} className="db-action" onClick={() => restoreLocalNotebook(notebook.id)}>
         {t("Przywróć „{0}”", notebook.name)}
       </Button>)}
+      {notebooks.length > 0 && <MarkdownControls />}
       <footer className="db-dialog-actions notebook-chooser-actions">
         <Button className="db-action" onClick={() => show('import')}><Upload size={15} aria-hidden="true" /> {t("Importuj")}</Button>
         <Button className="db-action" onClick={() => show('join')}><KeyRound size={15} aria-hidden="true" /> {t("Dołącz kluczem")}</Button>

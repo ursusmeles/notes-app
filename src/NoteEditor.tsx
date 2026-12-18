@@ -867,6 +867,15 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
         {linkError ? <p className="library-message" role="alert">{t("Nie udało się otworzyć przeglądarki.")}</p> : null}
         {!database && editorError ? <p className="library-message" role="alert">{t("Nie udało się otworzyć edytora. Otwórz notatkę ponownie.")}</p> : null}
         {!database && <ChildNoteLayout view={childLayout} notes={childrenNotes} root={root} disabled={database} reading={reading} desktop={desktop}
+          canAppend={id => id !== note.id && activeNotes.some(n => n.id === id && !readDatabaseData(n).config?.enabled)}
+          onDropBlocks={async (id, range) => {
+            const picked = editor.current?.editor.action(ctx => captureSelection(ctx, false, range));
+            if (!picked) return;
+            try {
+              await onAppend(id, picked.markdown);
+              picked.finish();
+            } catch { setCopyState(t("Nie udało się przenieść bloków.")); }
+          }}
           context={{ notebookId, notebookNotes, format, editingActions, placeNote: onPlaceNested, changeNoteType: onChangeNestedType,
             deleteNote: onDelete, openNoteTab: onOpenTab, report: setCopyState }}
           onOpen={id => followLink.current(id)} />}
