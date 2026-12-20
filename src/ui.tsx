@@ -7,6 +7,31 @@ export function Button({ children, ...props }: ComponentProps<'button'>) {
   return <button type="button" {...props}><span className="button-face">{children}</span></button>;
 }
 
+// Measure only explicit tab changes. A resize observer would also animate
+// keyboard and viewport resizes, and could chase its own intermediate sizes.
+export function ModalTab({ onClick, ...props }: ComponentProps<'button'>) {
+  return <Button {...props} data-modal-tab="" onClick={event => {
+    const dialog = event.currentTarget.closest('dialog');
+    if (!dialog || !onClick || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onClick?.(event);
+      return;
+    }
+    const before = dialog.getBoundingClientRect().height;
+    // On a rapid reversal, continue from the visible frame, then measure the
+    // new panel at its natural size. Leave the dialog entrance/exit intact.
+    dialog.getAnimations().find(animation => animation.id === 'tab-resize')?.cancel();
+    flushSync(() => onClick(event));
+    if (!dialog.open) return;
+    const after = dialog.getBoundingClientRect().height;
+    if (Math.abs(after - before) < 1) return;
+    const style = getComputedStyle(dialog);
+    dialog.animate([{ height: before + 'px' }, { height: after + 'px' }], {
+      id: 'tab-resize', duration: parseFloat(style.getPropertyValue('--sheet-open')),
+      easing: style.getPropertyValue('--ease-circ-out').trim(),
+    });
+  }}/>;
+}
+
 // Browsing a picker or changing settings should not summon a touch keyboard.
 // Explicit typing actions (search, rename, cell editing) keep their own focus.
 export function autoFocusOptionalField() {

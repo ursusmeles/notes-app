@@ -5,7 +5,7 @@ const sampleWindow = 76;
 const flickSpeed = .45;
 const maxSettleMs = 210;
 type Sample = { x: number; time: number };
-type Gesture = { id: number; x: number; y: number; offset: number; samples: Sample[]; extreme: number; wasOpen: boolean; width: number; tracking: boolean };
+type Gesture = { id: number; x: number; y: number; offset: number; samples: Sample[]; extreme: number; wasOpen: boolean; width: number; tracking: boolean; database: boolean };
 
 function shouldOpen(start: Gesture, progress: number, x: number, velocity: number) {
   if (Math.abs(velocity) > flickSpeed) return velocity > 0;
@@ -44,8 +44,12 @@ export function useDrawerSwipe(drawer: RefObject<HTMLDialogElement | null>, open
       }
       scrim.current?.style.removeProperty('opacity');
     }
-    function reset() {
+    function stopTracking() {
+      window.removeEventListener('touchmove', move);
       gesture = undefined;
+    }
+    function reset() {
+      stopTracking();
       clearPreview();
     }
     cancel.current = reset;
@@ -74,11 +78,15 @@ export function useDrawerSwipe(drawer: RefObject<HTMLDialogElement | null>, open
       const rect = panel.getBoundingClientRect();
       if (panel.open) {
         if (!target?.closest('.note-drawer') || target.closest('.tree-row, .pinned-note-row')) return;
-      } else if (touch.clientX > Math.max(edgeWidth, rect.right) || target?.closest('.editor-dock, .row-slide, .note-breadcrumbs, .database-view, .note-tabs, .cover-frame[data-crop]')) return;
+      } else if (touch.clientX > Math.max(edgeWidth, rect.right) || target?.closest('.editor-dock, .row-slide, .note-breadcrumbs, .db-scrollbar, .db-resize, .db-drag-handle, .db-quick-title, .note-tabs, .cover-frame[data-crop]')) return;
+      // Only a gesture that began at the database's left edge can claim a
+      // horizontal scroll. Ordinary swipes never wait for a touchmove handler.
+      const database = !panel.open && !!target?.closest('.database-view');
+      window.addEventListener('touchmove', move, { passive: !database });
       const width = rect.width || innerWidth * .9;
       gesture = { id: touch.identifier, x: touch.clientX, y: touch.clientY, extreme: touch.clientX, samples: [{ x: touch.clientX, time: event.timeStamp }], wasOpen: panel.open,
         offset: rect.width && !reduced.matches ? Math.max(-width, rect.x) : panel.open ? 0 : -width,
-        width, tracking: false };
+        width, tracking: false, database };
     }
     function offsetAt(start: Gesture, x: number) {
       return Math.min(0, Math.max(-start.width, start.offset + x - start.x));
@@ -94,13 +102,14 @@ export function useDrawerSwipe(drawer: RefObject<HTMLDialogElement | null>, open
         const dy = Math.abs(touch.clientY - gesture.y);
         if (Math.max(Math.abs(dx), dy) < 7) return;
         if (dy > Math.abs(dx) * .65 || (gesture.offset >= -1 && dx > 0) || (gesture.offset <= -gesture.width && dx < 0)) {
-          gesture = undefined;
+          stopTracking();
           return;
         }
         gesture.tracking = true;
         if (slide) clearPreview();
         if (!reduced.matches) panel.dataset.tracking = '';
       }
+      if (gesture.database && event.cancelable) event.preventDefault();
       if (reduced.matches) return;
       // Write directly to both layers without an extra frame of latency or
       // invalidating inherited styles across the entire note tree.
@@ -111,7 +120,7 @@ export function useDrawerSwipe(drawer: RefObject<HTMLDialogElement | null>, open
     function end(event: TouchEvent) {
       const start = gesture;
       if (!start) return;
-      gesture = undefined;
+      stopTracking();
       const touch = Array.from(event.changedTouches).find(t => t.identifier === start.id);
       if (!start.tracking) return;
       if (!touch) return reset();
@@ -142,13 +151,11 @@ export function useDrawerSwipe(drawer: RefObject<HTMLDialogElement | null>, open
       });
     }
     window.addEventListener('touchstart', begin, { passive: true });
-    window.addEventListener('touchmove', move, { passive: true });
     window.addEventListener('touchend', end, { passive: true });
     window.addEventListener('touchcancel', end, { passive: true });
     return () => {
       reset();
       window.removeEventListener('touchstart', begin);
-      window.removeEventListener('touchmove', move);
       window.removeEventListener('touchend', end);
       window.removeEventListener('touchcancel', end);
     };

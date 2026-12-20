@@ -6,13 +6,15 @@ Notes is a free, open-source Markdown notebook. Write, search and organise notes
 
 ## Get started
 
-- **Android** — [Download Notes 1.6.6 (signed APK)](https://github.com/ursusmeles/notes-app/releases/download/v1.6.6/Notes.apk) and open it on your phone.
+- **Android** — [Download Notes 1.6.7 (signed APK)](https://github.com/ursusmeles/notes-app/releases/download/v1.6.7/Notes.apk) and open it on your phone.
 - **Desktop** — [Install the desktop app](docs/guide.md#install-the-desktop-app) through Microsoft Edge.
 - **Demo** — [Try a sample notebook](https://try-notes.helio62.pl/) in your browser. Edits stay on this device.
 
 ## Inside a notebook
 
 In *Light in the Tatras*, each place opens as a note. Switch to the [board](docs/images/board.png) to group the same places by status. You can [keep your demo notes](docs/guide.md#keep-your-demo-notes) in either app.
+
+Choose from 17 offline cover illustrations or use your own photo. Tick checkboxes directly on Board, Gallery and Calendar cards.
 
 [![Desktop editor with nested notes, tabs, a dated checklist and a filtered view of the hiking notebook](docs/images/editor.jpg)](docs/images/editor.jpg)
 
@@ -26,6 +28,6 @@ In *Light in the Tatras*, each place opens as a note. Switch to the [board](docs
 
 The Android app works without a server. For desktop, use an existing Notes site or [host your own](docs/self-hosting.md). [Sync between devices](docs/self-hosting.md#set-up-access) is optional. The server can read synced notes.
 
-[User guide](docs/guide.md) · [1.6.6 release notes and APK checksum](https://github.com/ursusmeles/notes-app/releases/tag/v1.6.6) · [Changelog](CHANGELOG.md)
+[User guide](docs/guide.md) · [1.6.7 release notes and APK checksum](https://github.com/ursusmeles/notes-app/releases/tag/v1.6.7) · [Changelog](CHANGELOG.md)
 
 By [ursusmeles](https://github.com/ursusmeles) at Helio62 · [Development](docs/development.md#run-locally) · [MIT license](LICENSE) · [Third-party notices](public/licenses/)

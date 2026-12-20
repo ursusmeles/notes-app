@@ -8,9 +8,9 @@ import {
   closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, useDraggable, useDroppable,
   useSensor, useSensors, type CollisionDetection, type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
-import { CalendarDays, List, ChevronLeft, ChevronRight, GripVertical, Plus, Square, SquareCheck } from 'lucide-react';
+import { CalendarDays, List, ChevronLeft, ChevronRight, GripVertical, Plus } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CellValue, CheckboxCell } from './DatabaseCells';
+import { cardProperties, type CardToggle } from './DatabaseCard';
 import { readCell, type Property, type Row } from './databaseModel';
 import { NoteIcon, noteIcon } from './NoteIcon';
 import { noteTitle } from './noteModel';
@@ -64,7 +64,7 @@ type CardOptions = {
   icon: boolean;
   fields: Property[];
   onOpen?: (id: string) => void;
-  onToggle?: (id: string, property: Property, checked: boolean) => Promise<void>;
+  onToggle?: CardToggle;
 };
 
 function CalendarCard({ row, day, icon, fields, onOpen, onToggle, movable, agendaDate }: CardOptions & {
@@ -77,13 +77,7 @@ function CalendarCard({ row, day, icon, fields, onOpen, onToggle, movable, agend
   if (isQuickEntry(row)) return <article className="db-calendar-card">{row.quickTitle}</article>;
   const title = noteTitle(row.note);
   const label = <>{icon && <NoteIcon value={noteIcon(row.note)} size={14} />}<span>{title}</span></>;
-  const values = fields.flatMap(property => {
-    const value = readCell(row, property);
-    if (property.id === agendaDate && (typeof value !== 'string' || !value.includes('T'))) return [];
-    return value == null || value === '' || (Array.isArray(value) && !value.length) ? [] : [{ property, value }];
-  });
-  const checks = values.filter(({ property }) => property.type === 'checkbox');
-  const complete = checks.length > 0 && checks.every(({ value }) => value === true);
+  const { complete, details } = cardProperties(row, fields, 'calendar', onToggle, agendaDate);
   return <article ref={setNodeRef} className="db-calendar-card" {...(onOpen && marker(row.note.id))}
     data-complete={complete || undefined} data-dragging={isDragging || undefined}>
     <div className="db-calendar-card-title">
@@ -94,19 +88,7 @@ function CalendarCard({ row, day, icon, fields, onOpen, onToggle, movable, agend
       {movable && <Button className="db-square db-drag-handle db-calendar-grip" ref={setActivatorNodeRef} {...attributes} {...listeners}
         aria-label={t("Przenieś: {0}", title)}><GripVertical size={14} aria-hidden="true" /></Button>}
     </div>
-    {values.length > 0 && <div className="db-calendar-details">
-      {values.map(({ property, value }) => <div key={property.id} className="db-calendar-value" data-type={property.type} title={property.name}>
-        {property.id === agendaDate && typeof value === 'string' ? <time dateTime={value}>{value.slice(11, 16)}</time> :
-          property.type !== 'checkbox' ? <CellValue property={property} value={value} readOnly={!onOpen} /> :
-          onToggle ? <CheckboxCell label={property.name + ': ' + title} checked={value === true}
-            onChange={checked => onToggle(row.note.id, property, checked)}>
-            <span className="db-ellipsize">{property.name}</span>
-          </CheckboxCell> : <>
-            {value === true ? <SquareCheck size={14} aria-label={t("Zaznaczone")} /> : <Square size={14} aria-label={t("Niezaznaczone")} />}
-            <span className="db-ellipsize">{property.name}</span>
-          </>}
-      </div>)}
-    </div>}
+    {details}
   </article>;
 }
 

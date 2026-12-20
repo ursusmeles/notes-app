@@ -12,10 +12,11 @@ import {
   DndContext, DragOverlay, MouseSensor, pointerWithin, useDraggable, useDroppable, type CollisionDetection,
 } from '@dnd-kit/core';
 import {
-  ChevronDown, ChevronRight, ChevronsUpDown, CheckSquare, Square, ArrowDownUp, ArrowUpRight, Columns3, Ellipsis, ExternalLink, Eye, EyeOff,
+  ChevronDown, ChevronRight, ChevronsUpDown, ArrowDownUp, ArrowUpRight, Columns3, Ellipsis, ExternalLink, Eye, EyeOff,
   GripVertical, ListFilter, Pencil, Plus, Settings2, SlidersHorizontal, SquareCheck, Table2, Trash2,
 } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react';
+import { cardProperties, type CardToggle } from './DatabaseCard';
 import { DatabaseCalendar, todayDateKey } from './DatabaseCalendar';
 import { CellValue, CheckboxCell, EditCellDialog, DatabaseDialog, PropertyIcon } from './DatabaseCells';
 
@@ -331,20 +332,17 @@ function writable(property: Property) {
   return property.type !== 'formula' && property.type !== 'rollup';
 }
 
-function BoardCard({ row, group, details, icon, onEdit, onOpen }: {
-  row: Row; group: BoardGroup; details: Property[]; icon: boolean; onEdit: OpenCell; onOpen: (id: string) => void;
+function BoardCard({ row, group, details, icon, onEdit, onOpen, onToggle }: {
+  row: Row; group: BoardGroup; details: Property[]; icon: boolean; onEdit: OpenCell; onOpen: (id: string) => void; onToggle: CardToggle;
 }) {
   const marker = useEntryMarker();
   const property = group.property;
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: JSON.stringify([group.id, row.note.id]), disabled: !writable(property), data: { row, lane: group.id },
   });
-  const values = details.flatMap(field => {
-    const value = readCell(row, field);
-    return value === null || value === '' || (Array.isArray(value) && !value.length) ? [] : [{ field, value }];
-  });
-  return <article ref={setNodeRef} className="db-card" {...marker(row.note.id)} onClick={event => {
-    if (!(event.target as Element).closest('button,a,input')) onOpen(row.note.id);
+  const card = cardProperties(row, details, 'board', onToggle);
+  return <article ref={setNodeRef} className="db-card" {...marker(row.note.id)} data-complete={card.complete || undefined} onClick={event => {
+    if (!(event.target as Element).closest('button,a,input,label')) onOpen(row.note.id);
   }} data-dragging={isDragging || undefined}>
     <div className="db-card-title">
       <Button className="db-card-open" data-note-open-id={row.note.id} onClick={() => onOpen(row.note.id)}>
@@ -361,19 +359,15 @@ function BoardCard({ row, group, details, icon, onEdit, onOpen }: {
         </Button>
       </>}
     </div>
-    {values.length ? <div className="db-card-details">{values.map(({ field, value }) =>
-      <span className="db-card-property" key={field.id} title={field.name}>{field.type === 'checkbox'
-        ? <span role="img" aria-label={field.name + ' · ' + formatValue(value, field)}>
-          {value ? <CheckSquare size={14} /> : <Square size={14} />}</span>
-        : <CellValue property={field} value={value} />}</span>)}</div> : null}
+    {card.details}
   </article>;
 }
 
 const laneId = (id: string) => 'lane:' + id;
 
-function BoardLane({ group, details, icon, dropEdge, onEdit, onOpen, onCreate }: {
+function BoardLane({ group, details, icon, dropEdge, onEdit, onOpen, onToggle, onCreate }: {
   group: BoardGroup; details: Property[]; icon: boolean; dropEdge?: 'before' | 'after';
-  onEdit: OpenCell; onOpen: (id: string) => void; onCreate?: () => void;
+  onEdit: OpenCell; onOpen: (id: string) => void; onToggle: CardToggle; onCreate?: () => void;
 }) {
   const id = laneId(group.id);
   const reorderable = !!group.id && !!group.property.options?.length;
@@ -395,7 +389,7 @@ function BoardLane({ group, details, icon, dropEdge, onEdit, onOpen, onCreate }:
     </header>
     {!group.closed && <div className="db-cards">{group.rows.map(row => isQuickEntry(row)
       ? <article key={row.note.id} className="db-card">{row.quickTitle}</article>
-      : <BoardCard key={row.note.id} row={row} group={group} details={details} icon={icon} onEdit={onEdit} onOpen={onOpen} />)}</div>}
+      : <BoardCard key={row.note.id} row={row} group={group} details={details} icon={icon} onEdit={onEdit} onOpen={onOpen} onToggle={onToggle} />)}</div>}
   </section>;
 }
 
@@ -461,7 +455,7 @@ function BoardRow({ property, fields, groups, band, onEdit, onOpen, onCreate, on
     <KanbanScroll>
       {groups.map((group, index) => <BoardLane key={group.id} group={group}
         details={details} icon={icon} dropEdge={draggedIndex < 0 ? undefined : index < draggedIndex ? 'before' : 'after'}
-        onEdit={onEdit} onOpen={onOpen} onCreate={allowCreate && onCreate ? () => {
+        onEdit={onEdit} onOpen={onOpen} onToggle={onChange} onCreate={allowCreate && onCreate ? () => {
           if (group.closed) group.toggle();
           onCreate({ [property.id]: groupValue(group), ...(band && { [band.property.id]: groupValue(band) }) });
         } : undefined} />)}
@@ -671,7 +665,7 @@ export function DatabaseView({ embedded, positionKey, notebookId, id, config, en
     {view.type === 'list' ? <DatabaseList view={view} properties={properties} checkbox={checkbox}
       rows={rows} filtered={entries.length !== rows.length} onOpen={onOpen} onEdit={edit} onToggle={changeValue}
       onSummary={(id, summary) => patchColumn(id, { summary })} /> : null}
-    {view.type === 'gallery' && <DatabaseGallery notebookId={notebookId} fields={cardFields} rows={rows} onOpen={onOpen} filtered={entries.length!==rows.length}/>}
+    {view.type === 'gallery' && <DatabaseGallery key={notebookId} notebookId={notebookId} fields={cardFields} rows={rows} onOpen={onOpen} onToggle={changeValue} filtered={entries.length!==rows.length}/>}
     {view.type === 'timeline' && date && <DatabaseTimeline key={view.id} fields={cardFields} rows={rows} property={date}
       endProperty={properties.find(field=>field.type==='date' && field.id===view.endDateId)}
       onOpen={onOpen} onCreate={createOn} onEdit={edit} filtered={entries.length!==rows.length}/>}

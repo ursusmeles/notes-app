@@ -2,6 +2,13 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.7 · 20 December 2026 · Web and Android
+
+- Deleting an open database entry takes you back to its database. Tick checkboxes directly on Board and Gallery cards.
+- Swipe from the left edge to open the sidebar over a database. Swiping inside a wide view still scrolls it.
+- Tabbed dialogs resize smoothly. On mobile, the tabs stay in place as you switch.
+- Four new winter illustrations are available offline. Adjust the crop on the note itself.
+
 ## 1.6.6 · 18 December 2026 · Web and Android
 
 - Drag the horizontal scrollbar in wide database views with a mouse or finger. Board and timeline scrolling is smoother.

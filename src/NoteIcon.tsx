@@ -9,7 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { Button, closeOnBackdrop, dismissModal, useModal } from './ui';
+import { Button, closeOnBackdrop, dismissModal, useModal, ModalTab } from './ui';
 
 const icons = {
   file: [FileText, 'Notatka'], database: [Database, 'Baza danych'], book: [BookOpen, 'Książka'], bookmark: [Bookmark, 'Zakładka'],
@@ -71,8 +71,8 @@ export function IconPicker({ value, onClose, onSelect }: {
         </Button>
       </header>
       <div className="picker-tabs" role="group" aria-label={t("Rodzaj ikony")}>
-        <Button aria-pressed={tab === 'emojis'} onClick={() => setTab('emojis')}>Emoji</Button>
-        <Button aria-pressed={tab === 'icons'} onClick={() => setTab('icons')}>{t("Ikony")}</Button>
+        <ModalTab aria-pressed={tab === 'emojis'} onClick={() => setTab('emojis')}>Emoji</ModalTab>
+        <ModalTab aria-pressed={tab === 'icons'} onClick={() => setTab('icons')}>{t("Ikony")}</ModalTab>
       </div>
       {tab === 'emojis' ? (
         EmojiPicker ? <EmojiPicker value={value} onSelect={onSelect} />

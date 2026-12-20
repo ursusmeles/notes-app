@@ -869,14 +869,23 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
   }
 
   function confirmDelete() {
-    if (!notes || !deleteIds) return;
+    if (!notes || !deleteTarget || !deleteIds) return;
     const keep = ({ id }: Note) => !deleteIds.has(id);
+    const parentId = notesById.get(deleteTarget.id)?.parentId;
+    const parent = parentId ? notesById.get(parentId) : undefined;
     void mutate(async () => {
       await deleteNotes(notebookId, deleteIds);
       setNotes((current) => (current ?? []).filter(keep));
       setPinnedIds(current => current.filter(id => !deleteIds.has(id)));
       setRecentIds(current => current.filter(id => !deleteIds.has(id)));
-      if (activeNote && deleteIds.has(activeNote.id)) setSelection(firstSelection(notes.filter(keep)));
+      if (activeNote && deleteIds.has(activeNote.id)) {
+        if (parent && keep(parent) && !templateIds.has(deleteTarget.id) && readDatabaseData(parent).config?.enabled) {
+          if (desktop && tabs.some(tab => tab.id !== activeTab && tab.target === parent.id)) removeTab(activeTab);
+          journey.current = journey.current.filter(step => !('page' in step) || !deleteIds.has(step.page));
+          setSearchMatch(undefined);
+          openNote(parent);
+        } else setSelection(firstSelection(notes.filter(keep)));
+      }
       setDeleteTarget(null);
     }, t("Nie udało się usunąć notatki."), setDeleteError);
   }

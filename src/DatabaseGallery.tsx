@@ -1,11 +1,11 @@
 import { isQuickEntry } from './QuickEntry';
 import type { Root, RootContent } from 'mdast';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { readCover, type Cover } from './coverModel';
-import { CellValue } from './DatabaseCells';
-import { readCell, type Property, type Row } from './databaseModel';
+import { cardProperties, type CardToggle } from './DatabaseCard';
+import type { Property, Row } from './databaseModel';
 import { useEntryMarker } from './EntryActions';
 import { t } from './language';
 import { NoteIcon, noteIcon } from './NoteIcon';
@@ -49,6 +49,7 @@ function preview(note: Note): Preview {
 function usePreviews(notebookId: string, rows: Row[]) {
   const grid = useRef<HTMLDivElement>(null);
   const [pictures, setPictures] = useState(new Map<string, Preview>());
+  const hasPreview = useEffectEvent((note: Note) => pictures.get(note.id)?.version === note.updatedAt);
   useEffect(() => {
     if (!grid.current) return;
     let active = true;
@@ -62,7 +63,7 @@ function usePreviews(notebookId: string, rows: Row[]) {
         if (!entry.isIntersecting) visible.delete(id);
         else if (note) {
           visible.add(id);
-          pending.push(note);
+          if (!hasPreview(note)) pending.push(note);
         }
       }
       setPictures(before => new Map([...before].filter(([id]) => visible.has(id))));
@@ -106,8 +107,8 @@ function GalleryImage({ note, preview, icon }: { note: Note; preview?: Preview; 
 }
 
 // A newly visible photo should not re-render unrelated card properties.
-const GalleryCard = memo(function GalleryCard({ row, picture, icon, details, onOpen }: {
-  row: Row; picture?: Preview; icon: boolean; details: Property[]; onOpen: (id: string) => void;
+const GalleryCard = memo(function GalleryCard({ row, picture, icon, details, onOpen, onToggle }: {
+  row: Row; picture?: Preview; icon: boolean; details: Property[]; onOpen: (id: string) => void; onToggle: CardToggle;
 }) {
   const marker = useEntryMarker();
   if (isQuickEntry(row)) return <article className="db-gallery-card">
@@ -115,29 +116,22 @@ const GalleryCard = memo(function GalleryCard({ row, picture, icon, details, onO
     {row.quickTitle}
   </article>;
   const { note } = row;
-  const preview = picture?.version === note.updatedAt ? picture : undefined;
-  const values = details.flatMap(property => {
-    const value = readCell(row, property);
-    return value == null || value === '' || Array.isArray(value) && !value.length ? [] : [{ property, value }];
-  });
-  return <article className="db-gallery-card" {...marker(note.id)}
-    onClick={event => { if (!(event.target as Element).closest('a,button')) onOpen(note.id); }}>
-    <GalleryImage key={note.updatedAt} note={note} preview={preview} icon={icon}/>
+  // Keep the last image mounted while a property change refreshes this row.
+  const card = cardProperties(row, details, 'gallery', onToggle);
+  return <article className="db-gallery-card" {...marker(note.id)} data-complete={card.complete || undefined}
+    onClick={event => { if (!(event.target as Element).closest('a,button,input,label')) onOpen(note.id); }}>
+    <GalleryImage note={note} preview={picture} icon={icon}/>
     <Button className="db-gallery-title" data-note-open-id={note.id} aria-label={t('Otwórz: {0}', noteTitle(note))}
       onClick={() => onOpen(note.id)}>
-      {icon && (preview?.image || preview?.cover) && <NoteIcon value={noteIcon(note)} size={16}/>}
+      {icon && (picture?.image || picture?.cover) && <NoteIcon value={noteIcon(note)} size={16}/>}
       <span>{noteTitle(note)}</span>
     </Button>
-    {values.length > 0 && <div className="db-card-details">
-      {values.map(({property, value}) => <span className="db-card-property" key={property.id} title={property.name}>
-        <CellValue property={property} value={value} compact/>
-      </span>)}
-    </div>}
+    {card.details}
   </article>;
 });
 
-export function DatabaseGallery({ notebookId, fields, rows, filtered, onOpen }: {
-  notebookId: string; fields: Property[]; rows: Row[]; filtered: boolean; onOpen: (id: string) => void;
+export function DatabaseGallery({ notebookId, fields, rows, filtered, onOpen, onToggle }: {
+  notebookId: string; fields: Property[]; rows: Row[]; filtered: boolean; onOpen: (id: string) => void; onToggle: CardToggle;
 }) {
   const { grid, pictures } = usePreviews(notebookId, rows);
   const icon = fields.some(field => field.type === 'icon');
@@ -145,6 +139,6 @@ export function DatabaseGallery({ notebookId, fields, rows, filtered, onOpen }: 
   if (!rows.length && filtered) return <p className="db-list-empty">{t('Brak wpisów pasujących do filtrów.')}</p>;
   return <div ref={grid} className="db-gallery" role="group" aria-label={t('Galeria')}>
     {rows.map(row => <GalleryCard key={row.note.id} row={row} picture={pictures.get(row.note.id)}
-      icon={icon} details={details} onOpen={onOpen}/>)}
+      icon={icon} details={details} onOpen={onOpen} onToggle={onToggle}/>)}
   </div>;
 }

@@ -72,6 +72,17 @@ module.exports = async function quickEntry({ browser, pageFor, db, note, read, s
     await choose('table');
     await scrollBar(p,phone,'.db-horizontal > .db-scroll');
     if (phone) {
+      const pane = p.locator('.db-scroll');
+      await pane.evaluate(el => el.scrollLeft = 120);
+      const row = await p.locator('.db-title-cell').first().boundingBox();
+      const y = row.y + row.height/2;
+      assert.ok(await p.evaluate(y => !!document.elementFromPoint(22,y)?.closest('.db-scroll'), y));
+      await drag(p,true,22,y,245);
+      await p.locator('.note-drawer[open]').waitFor();
+      assert.equal(await pane.evaluate(el => el.scrollLeft),120, 'edge swipe keeps table position');
+      await tap(p.getByRole('button',{name:'Zamknij listę notatek'}));
+      await p.locator('.note-drawer').waitFor({state:'hidden'});
+      await pane.evaluate(el => el.scrollLeft = 0);
       const cell = await p.locator('.db-title-cell').first().boundingBox();
       await drag(p,true,cell.x+cell.width-12,cell.y+cell.height/2,cell.x+8);
       await p.waitForFunction(()=>document.querySelector('.db-scroll').scrollLeft>65);

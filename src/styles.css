@@ -842,14 +842,21 @@ textarea.note-title {
 
 .icon-picker {
   width: min(94vw, 410px);
-  max-height: min(70dvh, 500px);
+  --dialog-limit: min(70dvh, 500px);
+  max-height: var(--dialog-limit);
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-modal);
 }
 .icon-picker[open] { display: flex; flex-direction: column; }
-.icon-picker[data-tab='emojis'] { height: min(70dvh, 500px); }
+.icon-picker[data-tab='emojis'] { height: var(--dialog-limit); }
+@media (pointer: coarse), (max-width: 719px) {
+  /* Grow down from a stable tab strip, including between fast taps. */
+  dialog:is(.icon-picker, .db-dialog):has([data-modal-tab]) {
+    margin-block-start: max(var(--safe-top), (100dvh - var(--dialog-limit)) / 2);
+  }
+}
 .icon-picker::backdrop { background: var(--scrim-modal); backdrop-filter: blur(var(--backdrop-blur)); }
 .picker-header { display: flex; align-items: center; justify-content: space-between; padding: var(--menu-inset) var(--menu-inset) 0 var(--space-3); }
 .picker-header h2 { font-size: 15px; font-weight: 600; margin: 0; }

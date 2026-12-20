@@ -33,12 +33,6 @@
 .db-form:has(> .db-layout-options) label { gap:var(--space-2); font-weight:500; }
 .db-view-settings-tabs { padding:var(--space-2) var(--dialog-inset); }
 .db-view-settings-tabs .db-tab { flex:1; max-width:unset; }
-@media (pointer: coarse), (max-width: 719px) {
-  /* Anchor the tabs to the available sheet area as the panel below changes height. */
-  .db-dialog:has(> .db-view-settings-tabs) {
-    margin-block-start: max(var(--safe-top), (100dvh - var(--dialog-limit)) / 2);
-  }
-}
 .db-property-menu .button-face { min-height:38px; }
 .db-property-menu .button-face small { color:var(--quiet); font-size:12px; }
 .db-tools .db-square[data-active=true]:not([aria-expanded=true]) .button-face { background:transparent; color:var(--accent-text); }

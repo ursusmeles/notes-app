@@ -114,7 +114,7 @@
   overflow-wrap: anywhere;
 }
 .db-gallery-card .db-card-details { padding: 0 var(--space-3) var(--space-3); }
-.db-gallery-card:active { scale: var(--press-surface); }
+.db-gallery-card:active:where(:not(:has(.db-checkbox-cell:active))) { scale: var(--press-surface); }
 @media (hover:hover) {
   .db-gallery-card:is(:hover,:focus-within) { border-color: var(--border-strong); background: var(--surface-raised); }
   .db-gallery-card:is(:hover,:focus-within) .db-gallery-media img { transform: scale(1.025); }

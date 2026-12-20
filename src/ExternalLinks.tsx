@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { t } from './language';
 import { bareWebUrl, linkIconTitle, webUrl } from './linkModel';
 import { openWebLink } from './webLinks';
-import { Button, closeOnBackdrop, dismissModal, useModal } from './ui';
+import { Button, closeOnBackdrop, dismissModal, useModal, ModalTab } from './ui';
 
 const modes = { url: 'URL', text: 'Tekst', icon: 'Z ikoną', preview: 'Podgląd', bookmark: 'Karta' } as const;
 type Mode = keyof typeof modes;
@@ -155,8 +155,8 @@ function LinkDialog({ view, target, close, report }: Props & { target: Target; c
       <input aria-label={t('Tekst linku')} placeholder={t('Tekst linku')} value={mode === 'url' ? address : label} disabled={mode === 'url'}
         onChange={event => setLabel(event.currentTarget.value)} />
       <div className="link-dialog-modes" role="group" aria-label={t('Wygląd linku')}>
-        {(Object.keys(modes) as Mode[]).map(key => <Button key={key} aria-pressed={key === mode}
-          onClick={() => setMode(key)}>{t(modes[key])}</Button>)}
+        {(Object.keys(modes) as Mode[]).map(key => <ModalTab key={key} aria-pressed={key === mode}
+          onClick={() => setMode(key)}>{t(modes[key])}</ModalTab>)}
       </div>
       <div className="link-dialog-actions">
         <Button disabled={!url} aria-label={t('Otwórz link')} title={t('Otwórz link')}

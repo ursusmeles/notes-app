@@ -214,6 +214,21 @@
 .db-drag-handle { cursor: grab; touch-action: none; }
 .db-card-details { gap: 6px; flex-wrap: wrap; padding: 0 9px 9px; color: var(--muted); font-size: 12px; }
 .db-card-property { display: flex; min-inline-size: 0; max-inline-size: 100%; }
+:is(.db-calendar-card, .db-card, .db-gallery-card)[data-complete] { filter: grayscale(1); opacity: .62; }
+:is(.db-calendar-card, .db-card, .db-gallery-card)[data-complete]:is(:hover, :focus-within, [data-picked]) { opacity: .85; }
+:is(.db-calendar-value, .db-card-property) .db-checkbox-cell {
+  gap: var(--space-1);
+  min-inline-size: 0;
+  min-block-size: 22px;
+  padding-inline: 0;
+  cursor: pointer;
+}
+:is(.db-calendar-value, .db-card-property) .db-checkbox-cell input { flex: none; }
+:is(.db-calendar-value, .db-card-property) .db-checkbox-cell:is(:hover, :focus-within) { color: var(--text); }
+:is(.db-calendar-value, .db-card-property) .db-checkbox-cell input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+@media (pointer: coarse) {
+  :is(.db-calendar-value, .db-card-property) .db-checkbox-cell { min-block-size: 32px; }
+}
 .db-card-details .db-rich-link { max-width: 100%; padding: 4px 0; }
 .db-card-status { color: var(--muted); }
 .db-card-property [role=img] { display: inline-flex; }

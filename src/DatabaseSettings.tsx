@@ -14,7 +14,7 @@ import {
   type Option, type Property, type Value, type View,
 } from './databaseModel';
 import { IconPicker } from './NoteIcon';
-import { autoFocusOptionalField, Button } from './ui';
+import { autoFocusOptionalField, Button, ModalTab } from './ui';
 import { useReorderableRow, useRowReordering } from './useRowReordering';
 
 const preferredCurrencies = ['PLN', 'USD', 'EUR'];
@@ -224,10 +224,10 @@ export function ViewDialog({ view, properties, canRemove, onSave, onClose, onRem
 
   return <DatabaseDialog label={view ? t("Ustawienia widoku") : t("Nowy widok")} onClose={onClose}>
     {view && <div className="db-view-settings-tabs" role="group" aria-label={t("Ustawienia widoku")}>
-      <Button className="db-tab" aria-pressed={section === 'columns'} onClick={() => setSection('columns')}>
+      <ModalTab className="db-tab" aria-pressed={section === 'columns'} onClick={() => setSection('columns')}>
         {['gallery','calendar','board','timeline'].includes(view.type) ? t("Właściwości kart") : t("Kolumny widoku")}
-      </Button>
-      <Button className="db-tab" aria-pressed={section === 'layout'} onClick={() => setSection('layout')}>{t("Układ")}</Button>
+      </ModalTab>
+      <ModalTab className="db-tab" aria-pressed={section === 'layout'} onClick={() => setSection('layout')}>{t("Układ")}</ModalTab>
     </div>}
     {view && section === 'columns' ? <ColumnSettings view={view} properties={properties} onPatch={onPatch} /> :
     <form className="db-form" onSubmit={event => { event.preventDefault(); void commit(); }}>
@@ -235,11 +235,11 @@ export function ViewDialog({ view, properties, canRemove, onSave, onClose, onRem
       <div className="db-layout-options" role="group" aria-label={t("Układ")}>
         {(Object.keys(layouts) as View['type'][]).map(kind=>{
           const Icon = layouts[kind];
-          return <Button key={kind} aria-pressed={type===kind} onClick={()=>{
+          return <ModalTab key={kind} aria-pressed={type===kind} onClick={()=>{
             if (name===defaultName) setName('');
             if (type==='board' && kind!=='board') setGroup('');
             setType(kind);
-          }}><Icon size={18} strokeWidth={1.6}/>{t(viewNames[kind])}</Button>;
+          }}><Icon size={18} strokeWidth={1.6}/>{t(viewNames[kind])}</ModalTab>;
         })}
       </div>
       {grouped && <label>{t("Grupuj według")}<select value={groupId ?? ''} onChange={event => setGroup(event.currentTarget.value)}>

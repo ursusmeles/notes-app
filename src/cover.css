@@ -80,11 +80,13 @@
 }
 
 .db-dialog.cover-dialog { inline-size: min(calc(100vw - 2 * var(--space-3)), 570px); }
-.cover-preview { display: grid; gap: var(--space-1); }
+.cover-dialog[open] { display: flex; flex-direction: column; }
+.cover-dialog > .db-dialog-header { flex: none; }
+.cover-dialog > .db-form { display: flex; flex: 1 0 auto; flex-direction: column; }
 .cover-sources, .cover-search, .cover-pages { display: flex; align-items: center; gap: var(--space-1); }
 .cover-sources { margin-block-end: var(--space-1); }
 .cover-sources button[aria-pressed='true'] > .button-face { background: var(--selected); color: var(--text); }
-.cover-upload { justify-self: start; }
+.cover-upload { align-self: start; }
 .cover-upload .button-face { gap: var(--space-2); }
 .cover-search input { flex: 1; min-inline-size: 0; }
 .cover-pages { justify-content: flex-end; }
@@ -111,7 +113,7 @@
 .cover-results img { display: block; inline-size: 100%; aspect-ratio: 1.7; object-fit: cover; }
 .cover-results .cover-credit { margin-block-start: var(--space-1); }
 .cover-status { margin: 0; color: var(--muted); font-size: 13px; }
-.cover-dialog .db-dialog-actions { position: sticky; z-index: 1; bottom: 0; padding-block: var(--space-1); background: var(--surface); }
+.cover-dialog .db-dialog-actions { margin-block-start: auto; position: sticky; z-index: 1; bottom: 0; padding-block: var(--space-1); background: var(--surface); }
 .cover-dialog .db-danger { margin-inline-end: auto; }
 
 .cover-illustrations {

@@ -73,7 +73,7 @@ In prose, `--` becomes an em dash and a spaced hyphen becomes an en dash. Notes 
 
 Tap the icon beside the title to search for an emoji or choose a line icon. Open the note’s three-dot menu for the following options.
 
-- **Add cover** opens **Illustrations** with 13 offline covers. Choose **File** to upload an image or **Unsplash** to search photos if your server supports it. On mobile, tap the cover to reveal **Change cover** and **Change crop**. On desktop, click the cover to replace it or hover over it to find **Change crop**. Drag the image to adjust the crop, then choose **Save** or **Cancel**.
+- **Add cover** opens **Illustrations** with 17 offline covers. Choose **File** to upload an image or **Unsplash** to search photos if your server supports it. On mobile, tap the cover to reveal **Change cover** and **Change crop**. On desktop, click the cover to replace it or hover over it to find **Change crop**. Drag the image to adjust the crop, then choose **Save** or **Cancel**.
 - **Use Geist Mono** or **Use Geist Sans** changes the font for this note. Code stays in monospace.
 - **Copy as** lets you choose **Markdown** or **Plain text**.
 - **Reading mode** hides editing controls. Checklists and toggles stay interactive. Choose **Edit** to resume writing.
@@ -125,7 +125,7 @@ Swipe sideways or drag the bar below a wide view to see more columns. With the b
 
 **Table** and **List** can group entries. In **Board**, drag cards across columns or edit the subgroup field to change sections. **Gallery** uses the note cover or first image. **Timeline** plots entries between two dates.
 
-In **Calendar**, tick or clear checkboxes on a card. It turns grey when every visible checkbox is ticked.
+In **Board**, **Gallery** and **Calendar**, tick or clear checkboxes on a card. It turns grey when every visible checkbox is ticked. Deleting an open entry takes you back to its database.
 
 Entries without a date appear under **Unscheduled**. Drag one onto a day to set the date. On a phone, press and hold its grip and drag it to the week strip.
 

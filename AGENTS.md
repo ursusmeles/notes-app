@@ -21,9 +21,9 @@ Paths below start in `src/`. Pick the relevant scenarios from the last column fo
 | Editor input, IME and formatting | `editorInput.ts`, `editorKeyboard.ts`, `typing.ts`, `EditorToolbar.tsx` | `editorInput` `typing` `dockAndToggle` |
 | Blocks and Markdown | `editing.ts`, `writingBlocks.ts`, `dateMentions.ts`, `mediaFiles.ts` | `editing` `blocks` `dates` `media` |
 | Note tree, gestures and tabs | `NotesTree.tsx`, `useDrawerSwipe.ts`, `useNotebookTabs.ts` | `dragLanding` `journey` `tabPositions` |
-| Dialogs and nested navigation | `ui.tsx`, `styles.css`, `NotesApp.tsx`, `pageTransition.ts` | `motion` `journey` |
+| Dialogs and nested navigation | `ui.tsx`, `styles.css`, `NotesApp.tsx`, `pageTransition.ts` | `motion` `pickerTabs` `journey` |
 | Offline search, tasks and daily notes | `searchIndex.ts`, `indexMarkdown.ts`, `AllTasks.tsx`, `DailyNotes.tsx`, `dailyModel.ts` | `warmIndex` `mobileSearch` `filteredTasks` `notebook` `lists` `daily` |
-| Database edits and rendering | `DatabaseView.tsx`, `DatabaseSettings.tsx`, `EntryActions.tsx` | `databaseViews` `quickEntry` `lists` `layouts` `linked` `relations` |
+| Database edits and rendering | `DatabaseView.tsx`, `DatabaseCard.tsx`, `DatabaseSettings.tsx`, `EntryActions.tsx` | `databaseViews` `quickEntry` `cardActions` `lists` `layouts` `linked` `relations` |
 | Persistence and sync | `notes.ts`, `draft.ts`, `sync.ts`, `useNotebookSync.ts` | `concurrentEdits` `migrationRetry` `localSync` `failureRecovery` |
 
 ## Protect offline data

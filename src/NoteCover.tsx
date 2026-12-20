@@ -5,17 +5,20 @@ import { DatabaseDialog } from './DatabaseCells';
 import { embedImage, imageDataUrl, imageFileTypes } from './embeddedImages';
 import { centeredCover, registerCoverSelection, searchCovers, type Cover, type CoverPhoto, type CoverPosition } from './coverModel';
 import type { Connection } from './notebooks';
-import { Button } from './ui';
+import { Button, ModalTab } from './ui';
 import { openWebLink, webUrl } from './webLinks';
 import './cover.css';
 
+// Optional vertical focal point for the shallow note header.
 const illustrations = ([
   ['tatras', 'Światło w Tatrach'],
   ['baltic', 'Latarnia nad Bałtykiem'], ['dunes', 'Wydmy'], ['river', 'Zakole rzeki'],
   ['meadow', 'Wzgórza Toskanii'], ['capes', 'Archipelag'], ['winter', 'Zima w Karpatach'],
   ['peaks', 'Czerwone Wierchy'], ['lake', 'Morskie Oko'], ['forest', 'Dolina Roztoki'],
   ['twilight', 'Czarny Staw'], ['valley', 'Hala Gąsienicowa'], ['ponds', 'Dolina Pięciu Stawów'],
-] as const).map(([id, name]) => ({ id, name, src: new URL(`./assets/covers/${id}.webp`, import.meta.url).href }));
+  ['village', 'Poranek w Beskidach', 55], ['moonlake', 'Jezioro w świetle księżyca'],
+  ['ridge', 'Ostatnie światło na grani', 29], ['snowfall', 'Śnieg nad potokiem', 66],
+] as const).map(([id, name, y = centeredCover.y]) => ({ id, name, y, src: new URL(`./assets/covers/${id}.webp`, import.meta.url).href }));
 
 const unsplashLink = 'https://unsplash.com/?utm_source=notes&utm_medium=referral';
 const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)) * 100) / 100;
@@ -186,7 +189,7 @@ export function CoverDialog({ current, connection, onClose, onSave }: {
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const search = useRef<AbortController | null>(null);
-  const changed = cover?.image !== current?.image || cover?.x !== current?.x || cover?.y !== current?.y;
+  const changed = cover?.image !== current?.image;
 
   useEffect(() => () => search.current?.abort(), []);
 
@@ -196,7 +199,7 @@ export function CoverDialog({ current, connection, onClose, onSave }: {
     setTab(next);
   }
 
-  async function chooseIllustration({ id, src }: typeof illustrations[number]) {
+  async function chooseIllustration({ id, src, y }: typeof illustrations[number]) {
     if (cover?.kind === 'upload' && cover.illustration === id) return;
     setUploading(true);
     setError('');
@@ -207,7 +210,7 @@ export function CoverDialog({ current, connection, onClose, onSave }: {
       if (!response.ok) throw new Error();
       const image = await imageDataUrl(new Blob([await response.arrayBuffer()], { type: 'image/webp' }));
       setCover(current?.kind === 'upload' && current.image === image ? current
-        : { kind: 'upload', image, illustration: id, ...centeredCover });
+        : { kind: 'upload', image, illustration: id, x: centeredCover.x, y });
       setDownload(undefined);
     } catch { setError(t("Nie udało się wczytać obrazu.")); }
     finally { setUploading(false); }
@@ -269,21 +272,18 @@ export function CoverDialog({ current, connection, onClose, onSave }: {
   return <DatabaseDialog label={current ? t("Zmień okładkę") : t("Dodaj okładkę")}
     className="cover-dialog" onClose={() => { if (!saving) onClose(); }}>
     <div className="db-form">
-      {cover && <div className="cover-preview">
-        <NoteCover cover={cover} onCrop={saving ? undefined : position => setCover({ ...cover, ...position })} />
-        <p className="cover-status">{t("Przeciągnij zdjęcie, aby ustawić kadr.")}</p>
-      </div>}
+      {cover && <NoteCover cover={cover} />}
       <div className="cover-sources" role="group" aria-label={t("Źródło okładki")}>
-        <Button className="db-action" aria-pressed={tab === 'gallery'} disabled={saving || uploading} onClick={() => switchTab('gallery')}>{t("Ilustracje")}</Button>
-        <Button className="db-action" aria-pressed={tab === 'upload'} disabled={saving || uploading} onClick={() => switchTab('upload')}>{t("Plik")}</Button>
-        {import.meta.env.MODE !== 'demo' && <Button className="db-action" aria-pressed={tab === 'unsplash'} disabled={saving || uploading} onClick={() => switchTab('unsplash')}>Unsplash</Button>}
+        <ModalTab className="db-action" aria-pressed={tab === 'gallery'} disabled={saving || uploading} onClick={() => switchTab('gallery')}>{t("Ilustracje")}</ModalTab>
+        <ModalTab className="db-action" aria-pressed={tab === 'upload'} disabled={saving || uploading} onClick={() => switchTab('upload')}>{t("Plik")}</ModalTab>
+        {import.meta.env.MODE !== 'demo' && <ModalTab className="db-action" aria-pressed={tab === 'unsplash'} disabled={saving || uploading} onClick={() => switchTab('unsplash')}>Unsplash</ModalTab>}
       </div>
       {tab === 'gallery' ? <ul className="cover-results cover-illustrations" aria-label={t("Ilustracje")}>
         {illustrations.map(item => <li key={item.id}>
           <button type="button" aria-label={t(item.name)} title={t(item.name)} disabled={saving || uploading}
             aria-pressed={cover?.kind === 'upload' && cover.illustration === item.id}
             onClick={() => void chooseIllustration(item)}>
-            <img src={item.src} alt="" draggable={false} decoding="async" />
+            <img src={item.src} alt="" draggable={false} decoding="async" style={{ objectPosition: `50% ${item.y}%` }} />
           </button>
         </li>)}
       </ul> : tab === 'upload' ? <>
