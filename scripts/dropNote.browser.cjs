@@ -92,6 +92,7 @@ module.exports = async ({browser,pageFor,note,read,waitForStorage}) => {
     return [
       appendBlocks(plain,custom), appendBlocks(custom,'* [ ] Another\n  * Nested\n\nFollowing text'),
       appendBlocks(plain + layout,custom), appendBlocks(custom,'* Bullet'),
+      appendBlocks(':::checklist{count=true}\n4. [x] Done\n:::','1. [ ] Next'),
       appendBlocks(':::toggle\n- [ ] Inside\n:::','- [ ] Outside'),
     ];
   });
@@ -100,6 +101,7 @@ module.exports = async ({browser,pageFor,note,read,waitForStorage}) => {
     ':::checklist{count=true}\n- [x] Done\n- [ ] Another\n  * Nested\n:::\n\nFollowing text',
     '* [ ] First\n* [x] Done\n\n> ~~~notes-child-list\n> *\n> ~~~',
     ':::checklist{count=true}\n- [x] Done\n:::\n\n* Bullet',
+    ':::checklist{count=true}\n4. [x] Done\n5. [ ] Next\n:::',
     ':::toggle\n- [ ] Inside\n:::\n\n- [ ] Outside',
   ]);
   await scenario.context().close();

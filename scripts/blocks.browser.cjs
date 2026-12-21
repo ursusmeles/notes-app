@@ -145,6 +145,36 @@ module.exports = async function blocks({ browser, pageFor, note, read, shot, sav
   assert.equal(await added.locator('tr').count(), 1);
   await p.context().close();
 
+  // Numbered Markdown can contain both checkbox items and ordinary items.
+  const tasks = await pageFor(browser, [note(1, 'Lista', '7. [x] Gotowe\n8. [ ] Do zrobienia\n\nInne\n\n1. Zwykły\n2. [ ] Zadanie')]);
+  const lists = tasks.locator('.ProseMirror > ol');
+  const tools = tasks.locator('.block-tools');
+  const taskAction = async (list, action) => {
+    await list.locator(':scope > .list-tools button').click();
+    assert.equal(await tools.getByRole('button',{name:'Lista zadań'}).getAttribute('aria-pressed'),'true');
+    assert.equal(await tools.getByRole('button',{name:/numerację|od początku/}).count(),0);
+    await tools.getByRole('button',{name:action,exact:true}).click();
+  };
+  const ordered = lists.first();
+  await taskAction(ordered,'Pokaż licznik');
+  await taskAction(ordered,'Ukończone na końcu');
+  await taskAction(ordered,'Ukryj ukończone');
+  await taskAction(lists.last(),'Pokaż licznik');
+  await tasks.waitForTimeout(260);
+  await saved(tasks);
+  await tasks.reload();
+  await ordered.waitFor();
+  assert.equal(await ordered.getAttribute('start'),'7');
+  assert.equal(await ordered.locator('.list-tools').getAttribute('data-progress'),'1/2');
+  assert.deepEqual(await ordered.locator('li p:visible').allTextContents(),['Do zrobienia']);
+  assert.equal(await lists.last().locator('.list-tools').getAttribute('data-progress'),'0/1');
+  assert.equal(await lists.last().locator('.label.ordered').count(),1);
+  await taskAction(ordered,'Odznacz wszystkie');
+  assert.deepEqual(await ordered.locator('li p:visible').allTextContents(),['Do zrobienia','Gotowe']);
+  assert.equal(await ordered.locator('.list-tools').getAttribute('data-progress'),'0/2');
+  await tasks.context().close();
+  console.log('PASS numbered and mixed checklists, task options and saved display settings');
+
   const headings = await pageFor(browser, [note(3, 'Sekcje', '# Rozdział\n\nWstęp\n\n## Jeden\n\nAkapit\n\n## Dwa\n\nDalej\n\n# Koniec')]);
   const top = headings.locator('.ProseMirror h1').first();
   const sub = headings.locator('.ProseMirror h2').first();

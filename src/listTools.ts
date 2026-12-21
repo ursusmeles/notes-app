@@ -1,5 +1,5 @@
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
-import { bulletListSchema } from '@milkdown/kit/preset/commonmark';
+import { bulletListSchema, orderedListSchema } from '@milkdown/kit/preset/commonmark';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Plugin, Selection, TextSelection, type Transaction } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view';
@@ -8,8 +8,9 @@ import { destroyTools, showTools, toolButton, type ToolAction } from './blockToo
 import { formatListItem, isList } from './listItemDrag';
 
 // These options belong to one checklist. Other lists keep their normal Markdown.
-const checklistLayout: MilkdownPlugin = ctx => {
-  ctx.update(bulletListSchema.key, base => context => {
+const checklistLayout = (listSchema: typeof bulletListSchema | typeof orderedListSchema): MilkdownPlugin => ctx => {
+  const ordered = listSchema === orderedListSchema;
+  ctx.update(listSchema.key, base => context => {
     const schema = base(context);
     return {
       ...schema,
@@ -20,14 +21,18 @@ const checklistLayout: MilkdownPlugin = ctx => {
         bottom: { default: false, validate: 'boolean' },
       },
       parseMarkdown: {
-        match: node => (node.type === 'containerDirective' && node.name === 'checklist') || schema.parseMarkdown.match(node),
+        match: node => node.type === 'containerDirective' && node.name === 'checklist'
+          ? !!node.children?.[0]?.ordered === ordered : schema.parseMarkdown.match(node),
         runner: (state, node, type) => {
           if (node.type !== 'containerDirective') return schema.parseMarkdown.runner(state, node, type);
           const attrs = (node.attributes ?? {}) as Record<string, string>;
           const list = node.children?.[0];
-          if (list?.type !== 'list' || list.ordered) return state.next(node.children ?? []);
-          state.openNode(type, { count: attrs.count === 'true', hide: attrs.hide === 'true', bottom: attrs.bottom === 'true',
-            spread: list.spread ?? false, marker: list.marker ?? null });
+          if (list?.type !== 'list') return state.next(node.children ?? []);
+          state.openNode(type, {
+            count: attrs.count === 'true', hide: attrs.hide === 'true', bottom: attrs.bottom === 'true',
+            spread: list.spread ?? false,
+            ...(ordered ? { order: list.start ?? 1, delimiter: list.delimiter ?? null } : { marker: list.marker ?? null }),
+          });
           state.next(list.children ?? []).closeNode();
           state.next(node.children?.slice(1) ?? []);
         },
@@ -99,13 +104,13 @@ function actions(view: EditorView, list: ProseNode, at: number): ToolAction[] {
   const result: ToolAction[] = [
     { label: 'Lista punktowana', active: !tasks && !ordered, run: () => { if (tasks || ordered) convert('bullet'); } },
     { label: 'Lista numerowana', active: !tasks && ordered, run: () => { if (tasks || !ordered) convert('ordered'); } },
-    { label: 'Lista zadań', active: tasks, run: () => { if (ordered || !tasks) convert('task'); } },
+    { label: 'Lista zadań', active: tasks, run: () => { if (!tasks) convert('task'); } },
   ];
-  if (ordered) result.push(
+  if (ordered && !tasks) result.push(
     { label: 'Numeruj od początku', group: true, disabled: list.attrs.order === 1, run: () => convert('ordered') },
     { label: 'Kontynuuj numerację', disabled: continuation === undefined, run: () => convert('ordered', continuation) },
   );
-  if (tasks && !ordered) {
+  if (tasks) {
     const toggle = (key: string) => () => {
       const tr = view.state.tr.setNodeAttribute(at, key, !list.attrs[key]);
       if (key === 'bottom') sortChecklist(tr, at);
@@ -179,4 +184,4 @@ const listTools = $prose(() => new Plugin<DecorationSet>({
   props: { decorations(state) { return this.getState(state); } },
 }));
 
-export const listToolPlugins = [checklistLayout, listTools];
+export const listToolPlugins = [checklistLayout(bulletListSchema), checklistLayout(orderedListSchema), listTools];

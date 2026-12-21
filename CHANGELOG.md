@@ -5,6 +5,7 @@
 ## 1.6.8 · 21 December 2026 · Web
 
 - Numbered lists keep the number and period together, with text aligned across all rows.
+- Checklists created from numbered lists now show all four task options and remember their settings.
 
 ## 1.6.7 · 20 December 2026 · Web and Android
 

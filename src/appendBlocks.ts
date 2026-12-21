@@ -13,7 +13,7 @@ function listBlock(node?: RootContent) {
   if (node?.type === 'list') return { list: node, bottom: false };
   if (node?.type !== 'containerDirective' || node.name !== 'checklist' || node.children.length !== 1) return;
   const list = node.children[0];
-  if (list?.type === 'list' && !list.ordered) return { list, bottom: node.attributes?.bottom === 'true' };
+  if (list?.type === 'list') return { list, bottom: node.attributes?.bottom === 'true' };
 }
 
 function isChildLayout(node: RootContent) {
