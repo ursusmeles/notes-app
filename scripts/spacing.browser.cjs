@@ -7,6 +7,9 @@ const prose = [
   'Z dworca idziemy w stronę rzeki. Po drodze trzy krótkie przystanki:',
   '- **Mariacka** — kamienne przedproża\n- **Długie Pobrzeże** — widok na Żuraw\n  - Przejść kładką na Ołowiankę\n  - Zrobić panoramę z drugiego brzegu\n- **Stocznia** — ostatnie kadry przed południem',
   'Na kawę zatrzymamy się przy hali targowej.',
+  '9. Port\n10. Stare Miasto',
+  'Kolejne zdjęcia',
+  '99. Nabrzeże\n100. Panorama',
   '> [!CALLOUT blue]\n>\n> **Niebieska godzina**\n>\n> Statyw przyda się jeszcze wieczorem. Zostawmy go w szafce na dworcu.',
   '### Do spakowania',
   '- [x] Aparat i obiektyw 35 mm\n- [ ] Zapasowa bateria\n- [ ] Filtr polaryzacyjny',
@@ -34,11 +37,25 @@ async function verify(editor, phone) {
       const el = e.querySelector(selector);
       return rect(el).top - rect(el.previousElementSibling).bottom;
     };
+    const numbered = Array.from(e.querySelectorAll(':scope > ol'), list => {
+      const labels = Array.from(list.querySelectorAll('.label.ordered'));
+      const range = document.createRange();
+      const rows = labels.map(label => {
+        range.selectNodeContents(label);
+        const marker = range.getBoundingClientRect();
+        const lines = range.getClientRects().length;
+        range.selectNodeContents(label.closest('li').querySelector('p'));
+        const text = range.getClientRects()[0];
+        return { lines, aligned: Math.abs(marker.top - text.top) < 1, end: marker.right, start: text.left };
+      });
+      return { labels: labels.map(label => label.textContent), aligned: rows.every(row =>
+        row.lines === 1 && row.aligned && row.end === rows[0].end && row.start === rows[0].start && row.end < row.start) };
+    });
     const columns = box('.note-columns');
     const [left, right] = Array.from(e.querySelectorAll('.note-column'), rect);
     const rule = box('hr');
     return {
-      start: box(':scope > p').top - rect(e).top,
+      numbered, start: box(':scope > p').top - rect(e).top,
       text: gap(':scope > p + p'),
       heading: gap('p + h2'), lead: gap('h2 + p'),
       intro: gap('p + ul'), afterList: gap('ul + p'),
@@ -64,6 +81,7 @@ async function verify(editor, phone) {
     if (typeof n === 'number') values[name] = Math.round(n * 100) / 100;
   }
   assert.deepEqual(values, {
+    numbered:[{labels:['9.','10.'],aligned:true},{labels:['99.','100.'],aligned:true}],
     start:20, text:12, heading:32, lead:8, intro:8, afterList:16, nextItem:4, nested:4, marker:0,
     callout:16, inset:8, minor:24, breakBefore:24, breakAfter:24,
     toggle:12, body:8, open:16, closed:12, quote:16, quoteText:8, afterQuote:16,

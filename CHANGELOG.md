@@ -2,6 +2,10 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.6.8 · 21 December 2026 · Web
+
+- Numbered lists keep the number and period together, with text aligned across all rows.
+
 ## 1.6.7 · 20 December 2026 · Web and Android
 
 - Deleting an open database entry takes you back to its database. Tick checkboxes directly on Board and Gallery cards.
