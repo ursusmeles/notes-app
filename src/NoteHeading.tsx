@@ -60,7 +60,7 @@ export function NoteHeading({ icon, title, change, next, openIcon, request }: {
       disabled={!openIcon} onPointerDown={() => {
         if (!icon?.startsWith('icon:')) void prepareEmojis().catch(console.error);
       }} onClick={openIcon}><NoteIcon value={icon} size={29} /></Button>
-    <textarea ref={field} rows={1} className="note-title" aria-label={t("Tytuł notatki")} placeholder={t("Bez tytułu")}
+    <textarea ref={field} rows={1} className="note-title" autoCorrect="off" aria-label={t("Tytuł notatki")} placeholder={t("Bez tytułu")}
       enterKeyHint={next || request ? 'next' : 'done'} readOnly={!change && !request}
       value={change || !request ? title : undefined} defaultValue={!change && request ? request.value : undefined}
       onChange={({ currentTarget: input }) => {

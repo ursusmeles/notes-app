@@ -522,6 +522,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
         original.current = { doc: view.state.doc, markdown: initialMarkdown };
         const { dom } = view;
         dom.setAttribute('role', 'textbox');
+        dom.setAttribute('autocorrect', 'off');
         dom.setAttribute('aria-multiline', 'true');
         dom.setAttribute('aria-label', t("Treść notatki"));
         updateStyle(view.state.selection);

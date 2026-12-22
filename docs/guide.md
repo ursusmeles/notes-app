@@ -69,6 +69,14 @@ Dates turn orange at **local midnight on the previous day**, whatever the schedu
 
 In prose, `--` becomes an em dash and a spaced hyphen becomes an en dash. Notes also uses Polish-style quotation marks and keeps certain single-letter words with the next word. To enter code, use inline code or a fenced block. Click the language label on a code block to search by name or extension.
 
+Type these shortcuts in a note. Press **Backspace** immediately to get the original characters back. Pasted text, URLs and code stay as written.
+
+| Shortcuts | Result |
+| --- | --- |
+| `->` `<-` `<->` `=>` `<=>` `-->` `<--` | → ← ↔ ⇒ ⇔ ⟶ ⟵ |
+| `>=` `<=` `!=` `~=` `+/-` | ≥ ≤ ≠ ≈ ± |
+| `...` `(c)` `(r)` `(tm)` | … © ® ™ |
+
 ### Customise and read a note
 
 Tap the icon beside the title to search for an emoji or choose a line icon. Open the note’s three-dot menu for the following options.

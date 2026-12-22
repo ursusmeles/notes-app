@@ -186,7 +186,7 @@ export function EditCellDialog({ property, value, anchor, onClose, onSave }: {
           <OptionChip option={option} status={property.type === 'status'} />
         </label>)}
         {!property.options?.length && property.type === 'tags' ? <p className="db-muted">{t("Dodaj etykiety w ustawieniach właściwości.")}</p> : null}
-      </fieldset> : property.type === 'text' ? <textarea aria-label={property.name} rows={3} value={text} autoFocus onChange={event => setText(event.currentTarget.value)} /> :
+      </fieldset> : property.type === 'text' ? <textarea aria-label={property.name} autoCorrect="off" rows={3} value={text} autoFocus onChange={event => setText(event.currentTarget.value)} /> :
         <input aria-label={property.name} inputMode={property.type === 'number' || property.type === 'currency' ? 'decimal' : property.type === 'url' ? 'url' : undefined}
           value={text} onChange={event => setText(event.currentTarget.value)} autoFocus />}
       {error ? <p className="db-error" role="alert">{error}</p> : null}

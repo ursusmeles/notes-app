@@ -6,6 +6,8 @@
 
 - Numbered lists keep the number and period together, with text aligned across all rows.
 - Checklists created from numbered lists now show all four task options and remember their settings.
+- Type `->` for →, `!=` for ≠ or `(tm)` for ™. Press Backspace straight away to undo a [shortcut](docs/guide.md).
+- Notes asks the browser to turn off spelling underlines and autocorrect.
 
 ## 1.6.7 · 20 December 2026 · Web and Android
 

@@ -5,7 +5,7 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import { undoInputRule } from '@milkdown/kit/prose/inputrules';
 import { undoLinkConversion } from './richLinks';
 import { rememberPaste } from './plainPaste';
-import { divider, selectLine, wrapSelection } from './typing';
+import { divider, selectLine, undoSymbol, wrapSelection } from './typing';
 import { editBlocks } from './blockEditing';
 import { toggleStyle, changeStyle, currentStyle } from './textStyle';
 
@@ -221,7 +221,7 @@ export const blockShortcuts = $prose(() => new Plugin<Shortcut | null>({
 
 export function undoShortcut(view: EditorView) {
   if (!view.state.selection.empty || view.composing) return false;
-  if (undoLinkConversion(view)) return true;
+  if (undoSymbol(view) || undoLinkConversion(view)) return true;
   const shortcut = recent.getState(view.state);
   if (!shortcut) return undoInputRule(view.state, view.dispatch);
   const tr = closeHistory(view.state.tr);

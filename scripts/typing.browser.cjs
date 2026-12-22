@@ -5,6 +5,10 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
     'Wyspa **Wolin**', 'Strona', '- [ ] Bilety\n- [x] Mapa', '~~~\na\nb\n~~~', 'Koniec',
   ].join('\n\n'))]);
   const editor = page.locator('.ProseMirror');
+  for (const field of [editor, page.locator('.note-title')]) {
+    assert.equal(await field.evaluate(e => e.spellcheck),false);
+    assert.equal(await field.getAttribute('autocorrect'),'off');
+  }
   const paragraphs = editor.locator(':scope > p');
   const first = paragraphs.first(), last = paragraphs.last();
   const key = command => page.keyboard.press(command);
@@ -63,7 +67,32 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   const code = editor.locator('.note-code-block');
   await last.click();
   await key('End');
-  await type(' w "domu" -- test - plan');
+  const shortcuts = ['->','<-','<->','=>','<=>','-->','<--','>=','<=','!=','~=','+/-','...','(c)','(r)','(tm)'];
+  const symbols = '→ ← ↔ ⇒ ⇔ ⟶ ⟵ ≥ ≤ ≠ ≈ ± … © ® ™';
+  await key('Enter');
+  await type(shortcuts.join(' '));
+  assert.equal(await last.textContent(),symbols);
+  await key('Enter');
+  for (const [i, shortcut] of shortcuts.entries()) {
+    await type(shortcut);
+    assert.equal(await last.textContent(),symbols.split(' ')[i],shortcut);
+    await key('Backspace');
+    assert.equal(await last.textContent(),shortcut);
+    await key('Control+l');
+    await key('Delete');
+  }
+  await type('1/2 1/4 3/4 << >>');
+  assert.equal(await last.textContent(),'1/2 1/4 3/4 << >>');
+  await key('Enter');
+  await editor.evaluate((e,text) => {
+    const data = new DataTransfer();
+    data.setData('text/plain',text);
+    e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  },'Test -> ... (tm) ←');
+  await type('>');
+  assert.equal(await last.textContent(),'Test -> ... (tm) ←>');
+  await key('Enter');
+  await type('Koniec w "domu" -- test - plan');
   assert.equal(await last.textContent(),'Koniec w\u00a0„domu” — test – plan');
   await key('Enter');
   await type('---');
@@ -79,8 +108,9 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   await key('End');
   await type(' w "domu" --');
   assert.match(await code.locator('code').textContent(), / w "domu" --/);
+  await type(' -> ... (tm)');
   await key('Control+l');
-  assert.match(await selected(),/^[ab] w "domu" --$/);
+  assert.match(await selected(),/^[ab] w "domu" -- -> \.\.\. \(tm\)$/);
   await code.locator('select').dblclick();
   const search = page.locator('.code-language-search input');
   await search.fill('typescript');
@@ -89,7 +119,9 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   assert.equal(await code.locator('select').inputValue(),'typescript');
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
   await saved(page);
-  assert.ok((await read(page))[0].markdown.includes('typescript'));
+  const markdown = (await read(page))[0].markdown;
+  assert.ok(markdown.includes('typescript'));
+  assert.ok(markdown.includes(symbols));
   await page.reload();
   await editor.waitFor();
   assert.equal(await editor.locator('hr').count(),1);
@@ -97,20 +129,23 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   await last.click();
   await key('End');
   await key('Enter');
-  await type('https://example.test/a--b');
-  assert.equal(await last.textContent(),'https://example.test/a--b');
+  assert.ok((await editor.innerText()).includes(symbols));
+  await type('https://example.test/a--b.../(tm)?q=!=');
+  assert.equal(await last.textContent(),'https://example.test/a--b.../(tm)?q=!=');
   await key('Enter');
   await key('Control+e');
-  await type('w "domu" --');
-  assert.equal(await last.locator('code').textContent(),'w "domu" --');
+  await type('w "domu" -- -> ... (tm)');
+  assert.equal(await last.locator('code').textContent(),'w "domu" -- -> ... (tm)');
   await key('ArrowRight');
   await type(' --');
-  assert.equal(await last.textContent(),'w "domu" -- —');
+  assert.equal(await last.textContent(),'w "domu" -- -> ... (tm) —');
   await page.context().close();
 
   const mobile = await pageFor(browser,[note(1,'Dotyk','~~~\ntest\n~~~\n\nPoczątek\n\nCel')],true);
   await mobile.locator('.tree-row .note-row').first().tap();
   const body = mobile.locator('.ProseMirror');
+  assert.equal(await body.evaluate(e => e.spellcheck),false);
+  assert.equal(await body.getAttribute('autocorrect'),'off');
   await body.locator('.code-language').tap();
   await mobile.locator('.code-language-search input').fill('py');
   await mobile.locator('.code-language-search').getByRole('button',{name:'Python',exact:true}).tap();
@@ -129,6 +164,13 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   await session.send('Input.imeSetComposition',{text:'--',selectionStart:2,selectionEnd:2});
   await session.send('Input.insertText',{text:'--'});
   await body.locator('p').filter({hasText:'—'}).waitFor();
+  await mobile.keyboard.press('Enter');
+  await session.send('Input.imeSetComposition',{text:'<=>',selectionStart:3,selectionEnd:3});
+  await session.send('Input.insertText',{text:'<=>'});
+  await body.locator('p').filter({hasText:'⇔'}).waitFor();
+  await body.evaluate(e=>e.dispatchEvent(new InputEvent('beforeinput',
+    {inputType:'deleteContentBackward',bubbles:true,cancelable:true})));
+  assert.equal(await body.locator('p').last().textContent(),'<=>');
   await mobile.context().close();
   const checklist = await pageFor(browser, [note(1,'Zadania',
     ':::checklist{hide=true bottom=true}\n- [ ] Pierwsze\n- [ ] Drugie\n:::')]);
@@ -145,5 +187,5 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   await checklist.keyboard.insertText('Po liście');
   assert.equal(await checklist.locator('.ProseMirror > p').last().textContent(),'Po liście');
   await checklist.context().close();
-  console.log('PASS Polish typography, divider reversal, line selection, wrapping, paste over text, task shortcuts, code search, Alt-drag, IME composition and tap below end');
+  console.log('PASS symbol shortcuts and reversal, Polish typography, divider reversal, line selection, wrapping, paste over text, task shortcuts, code search, Alt-drag, IME composition and tap below end');
 };
