@@ -56,11 +56,14 @@ await withLiveServer(async ({ origin, owner, request, enroll }) => {
     await a.keyboard.press('End');
     await focus(b, 1);
     assert.equal(await paragraph(b), 'South');
+    // Pause on a trailing space. The Markdown serializer can omit it, but a
+    // remote update to a different block must preserve it in the editor.
+    await b.keyboard.insertText(' ');
     await a.keyboard.insertText(' pass');
     await text(b, 'North pass');
     await focused(b);
-    assert.equal(await paragraph(b), 'South');
-    await b.keyboard.insertText(' coast');
+    assert.equal((await paragraph(b)).replaceAll('\u00a0', ' '), 'South ');
+    await b.keyboard.insertText('coast');
     await text(a, 'South coast');
     await focused(a);
     await a.keyboard.press('Control+z');

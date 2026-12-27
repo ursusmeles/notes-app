@@ -26,7 +26,7 @@ import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip';
 import { listItem } from '@milkdown/crepe/feature/list-item';
 import { placeholder, placeholderConfig } from '@milkdown/crepe/feature/placeholder';
 import { linkTooltipConfig } from '@milkdown/kit/component/link-tooltip';
-import { parserCtx, editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
+import { editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { listenerConfigCtx, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { typography, wrapSelection } from './typing';
@@ -691,7 +691,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
       try {
         editor.current!.editor.action(ctx => {
           const view = ctx.get(editorViewCtx);
-          patchDocument(view, ctx.get(parserCtx)(next.markdown), ctx);
+          patchDocument(view, next.markdown, draft.current.markdown, ctx);
           original.current = { doc: view.state.doc, markdown: next.markdown };
         });
       } catch { return false; }

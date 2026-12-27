@@ -1,6 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
 import { closeHistory } from '@milkdown/kit/prose/history';
 import type { Ctx } from '@milkdown/kit/ctx';
+import { parserCtx } from '@milkdown/kit/core';
 import { trailingConfig } from '@milkdown/kit/plugin/trailing';
 import { Fragment, type Node } from '@milkdown/kit/prose/model';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
@@ -68,11 +69,31 @@ export function LiveUsers({ view, note }: { view?: EditorView; note: string }) {
 
 // Use a mapped transaction so the selection and local undo history survive a
 // remote keystroke. Replacing the whole editor would also dismiss the IME.
-export function patchDocument(view: EditorView, next: Node, ctx: Ctx) {
+export function patchDocument(view: EditorView, markdown: string, previous: string, ctx: Ctx) {
   const { doc } = view.state;
   const trailing = ctx.get(trailingConfig.key);
-  if (trailing.shouldAppend(next.lastChild, view.state))
-    next = next.copy(next.content.append(Fragment.from(trailing.getNode(view.state))));
+  function parse(value: string) {
+    const parsed = ctx.get(parserCtx)(value);
+    return trailing.shouldAppend(parsed.lastChild, view.state)
+      ? parsed.copy(parsed.content.append(Fragment.from(trailing.getNode(view.state)))) : parsed;
+  }
+  let next = parse(markdown);
+  if (doc.eq(next)) return;
+  // Markdown normalizes partially typed syntax, leading/trailing spaces and
+  // empty lines. Retain the actual editable nodes for unchanged source blocks.
+  // Otherwise an incoming edit elsewhere can eat the space just typed.
+  if (view.hasFocus()) {
+    function reuse(current: Node, old: Node, incoming: Node): Node {
+      if (current.type !== old.type || old.type !== incoming.type || current.eq(incoming)) return incoming;
+      if (old.eq(incoming)) return current;
+      if (current.inlineContent || current.isLeaf || current.childCount !== old.childCount ||
+          old.childCount !== incoming.childCount) return incoming;
+      const children = incoming.content.content.map((child, i) => reuse(current.child(i), old.child(i), child));
+      return incoming.copy(Fragment.fromArray(children));
+    }
+    const before = parse(previous);
+    if (!before.eq(doc)) next = reuse(doc, before, next);
+  }
   if (doc.eq(next)) return;
   let tr = view.state.tr;
   // Work backwards through matching blocks. Separate edits on either side
