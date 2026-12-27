@@ -30,7 +30,7 @@ notes.example.org {
 
 Reload Caddy. For a public installation, allow inbound HTTP and HTTPS on ports 80 and 443 and keep 18765 private. Verify `https://notes.example.org/health` from the phone and open the site in a browser.
 
-With another proxy, pass paths, authorization headers and OPTIONS requests through unchanged. Allow for 16 MiB sync requests, 20 MiB attachments and 64 MiB notebook imports plus the JSON envelope. A proxy in a separate container can join the Compose network and use `notes:8787`.
+Live collaboration uses WebSocket upgrades at `/api/live`. Caddy handles these automatically. With another proxy, forward WebSocket upgrades and keep the original Host and Origin. Pass paths, authorization headers and OPTIONS requests through unchanged. Allow for 16 MiB sync requests, 20 MiB attachments and 64 MiB notebook imports plus the JSON envelope. A proxy in a separate container can join the Compose network and use `notes:8787`.
 
 ## Set up access
 
@@ -45,6 +45,8 @@ With another proxy, pass paths, authorization headers and OPTIONS requests throu
 4. On another device, choose **Notebooks → Join with a key**. Enter the same HTTPS address and the invitation key. Write a short note and check that it appears on both devices.
 
 Creating a synced notebook leaves existing local notes in place. To bring a local notebook to the server, export it to a `.notes.json` file, then choose **Import → On the server**. Check the imported notebook before removing any local copy.
+
+Upgrade the server before upgrading clients. Existing notes stay in SQLite. The server starts keeping earlier versions as notes change. A notebook key allows access to those versions. Each note has up to 16 recent saves and 16 older checkpoints, subject to a size limit. The server also retains limited merge data for offline devices. Deleting a note permanently clears its history. Cursor positions and display names travel over the live connection and are kept in memory.
 
 The server can read synced content. Sync uses HTTPS without end-to-end encryption. Anyone with a valid share link can read the shared content. Keep authorization headers and share URLs out of logs. Revoking a device rotates the invitation and leaves its offline data intact. Change a shared note's link separately to invalidate its old URL.
 

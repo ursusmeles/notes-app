@@ -1,8 +1,10 @@
+import { LiveUsers, liveDecorations, patchDocument } from './liveEditor';
+import { showSelection } from './live';
 import { blockShortcuts, blockSelectionShortcut, taskPress, undoShortcut } from './editorInput';
 import { NoteHeading, type TitleRequest } from './NoteHeading';
 import { rememberUndo, restoreUndo } from './sessionUndo';
 import { useTabPosition } from './useTabPosition';
-import { BookOpen, ChartNoAxesColumn, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListTree, MoveRight, Pencil, Search } from 'lucide-react';
+import { BookOpen, History, ChartNoAxesColumn, ChevronRight, ChevronsDownUp, ChevronsUpDown, ListTree, MoveRight, Pencil, Search } from 'lucide-react';
 import { insertFileBlock, insertGalleryBlock } from './imageBlocks';
 import { editingPlugins, pasteContent, type EditingActions } from './editing';
 import { plainPaste } from './plainPaste';
@@ -24,7 +26,7 @@ import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip';
 import { listItem } from '@milkdown/crepe/feature/list-item';
 import { placeholder, placeholderConfig } from '@milkdown/crepe/feature/placeholder';
 import { linkTooltipConfig } from '@milkdown/kit/component/link-tooltip';
-import { editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
+import { parserCtx, editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { listenerConfigCtx, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { typography, wrapSelection } from './typing';
@@ -65,6 +67,7 @@ import { ReferencePreview } from './ReferencePreview';
 import { PageLinkPicker } from './PageLinkPicker';
 import { deleteAdjacentPageLink, pageLinkAt, pageLinkIconCtx, pageLinkId, pageLinkPlugins, pageLinkRequest, type PageLinkRequest, type PageLinkTrigger } from './pageLinks';
 import { labelledLinkIcons, pasteBareUrl, richLinkPlugins } from './richLinks';
+const LiveHistoryDialog = lazy(() => import('./LiveHistoryDialog'));
 const ShareNoteDialog = lazy(() => import('./ShareNoteDialog').then(module => ({ default: module.ShareNoteDialog })));
 import { flipTaskCheckbox, splitTaskItem, taskListShortcut } from './taskListShortcut';
 import { activeHeadingStyle, enterToggleBody, toggleHeadingPlugins, type HeadingStyle } from './toggleHeading';
@@ -78,6 +81,8 @@ export type NoteEditorHandle = {
   back: (target?: () => void) => void;
   leave: (onSaved: (note: Note) => void | Promise<void>) => Promise<boolean>;
   getDraft: () => Note;
+  canReceive: (previous: Note) => boolean;
+  receive: (note: Note) => boolean | 'busy';
 };
 
 type EditorProps = {
@@ -91,6 +96,7 @@ type EditorProps = {
   onChild: (title:string, markdown?:string) => Promise<Note>;
   onAppend: (id:string, markdown:string) => Promise<void>;
   onExtraction: (child:Note, create:boolean) => Promise<void>;
+  onRestoreVersion: (prior: Note) => void;
   onMove: () => void;
   onMatch: () => void;
   notebookId: string;
@@ -155,7 +161,7 @@ function refreshAndroidFocus(view: EditorView, field: HTMLTextAreaElement, after
   }));
 }
 
-export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMove, onChild, onAppend, onExtraction, titleRequest, positionKey, match, onMatch, notebookId, connection, note, databaseNote, pinned, onTogglePin, drawerOpen, desktop, onToggleSidebar, tabs,
+export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMove, onRestoreVersion, onChild, onAppend, onExtraction, titleRequest, positionKey, match, onMatch, notebookId, connection, note, databaseNote, pinned, onTogglePin, drawerOpen, desktop, onToggleSidebar, tabs,
   onEditingChange, onSaved, onRecovery, ancestors, childrenNotes, notebookNotes, onOpenNotes, onFollowNote,
   onArchive, onShareSync, onWebsite, onDelete, onPlaceNested, onChangeNestedType, onDatabase, onDatabaseValue, onCreateEntry, onInsertEntry, onEntryTemplate, onBatch, onSourceConfig,
   onSaveTemplate, onOpenLibrary, libraryLabel, inTemplateLibrary, onOpenTab, onFiles, ref }: EditorProps) {
@@ -200,6 +206,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
   const [font, setFont] = useState(note.font);
   const [cover, setCover] = useState(() => readCover(note.coverData));
   const [coverOpen, setCoverOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [headingStyle, setHeadingStyle] = useState<HeadingStyle>(null);
@@ -294,6 +301,15 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
       if (result.copy || result.recovered) callbacks.current.onRecovery(result);
       if (final) {
         setSaveError(false);
+        // A save may have waited behind a remote transaction. Incorporate its
+        // merged content once the writer has drained, unless more input arrived.
+        const candidate = draft.current;
+        if (candidate.markdown !== result.saved.markdown || candidate.title !== result.saved.title) {
+          queueMicrotask(() => {
+            if (draft.current === candidate && !writer.busy() && writer.latest() === result.saved)
+              receiveLatest.current(result.saved);
+          });
+        }
         if (callbacks.current.desktop) {
           sidebar.current.note = result.saved;
           sidebar.current.timer ??= window.setTimeout(refreshSidebar, 120);
@@ -378,7 +394,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
       void pendingWrite.current.then(async saved => { if (saved) await onExtraction(child,create); })
         .catch(() => setCopyState(t("Nie udało się zmienić podnotatki.")));
     });
-    instance.editor.use(extracted).use(toggleHeadingPlugins).use(childNoteLayoutPlugins).use(richLinkPlugins).use(labelledLinkIcons).use(taskListShortcut).use(typography).use(blockShortcuts)
+    instance.editor.use(liveDecorations).use(extracted).use(toggleHeadingPlugins).use(childNoteLayoutPlugins).use(richLinkPlugins).use(labelledLinkIcons).use(taskListShortcut).use(typography).use(blockShortcuts)
       .use(codeBlockPlugins).use(imageBlockPlugins).use(writingBlockPlugins).use(editingPlugins).use(calloutPlugins).use(pageLinkPlugins).use(linkedViewPlugins).use(desktopBlockSelection).config((ctx) => {
       media.configure(ctx);
       ctx.set(listenerConfigCtx, { debounce: 36 });
@@ -492,6 +508,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
         frame = requestAnimationFrame(() => {
           if (!active) return;
           const view = ctx.get(editorViewCtx);
+          if (view.hasFocus()) showSelection(note.id, state.selection.anchor, state.selection.head);
           updateStyle(state.selection);
           setChildLayout(previous => previous?.doc === state.doc || view.isDestroyed ? previous : readChildLayoutView(view));
           if (!isDesktop.current) keepCaretVisible(view);
@@ -502,7 +519,8 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
             previous?.query === next?.query ? previous : next);
         });
       });
-      listener.markdownUpdated((_, markdown) => {
+      listener.markdownUpdated((ctx, markdown) => {
+        if (original.current?.doc === ctx.get(editorViewCtx).state.doc && original.current.markdown === draft.current.markdown) return;
         if (active) onMarkdown.current({ markdown });
       });
     });
@@ -659,7 +677,41 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
     });
   }
 
+  function idle() {
+    if (writer.busy() || navigating.current || saveError) return false;
+    if (database) return true;
+    const view = childLayout?.editor;
+    return ready && !!view && !view.isDestroyed && !view.composing && currentMarkdown() === draft.current.markdown;
+  }
+  const receiveLatest = useRef<NoteEditorHandle['receive']>(() => false);
+  receiveLatest.current = (next) => {
+    if (draft.current.id !== next.id) return false;
+    if (!idle()) return 'busy';
+    if (!database && next.markdown !== draft.current.markdown) {
+      try {
+        editor.current!.editor.action(ctx => {
+          const view = ctx.get(editorViewCtx);
+          patchDocument(view, ctx.get(parserCtx)(next.markdown), ctx);
+          original.current = { doc: view.state.doc, markdown: next.markdown };
+        });
+      } catch { return false; }
+    }
+    clearTimeout(sidebar.current.timer);
+    sidebar.current = {};
+    draft.current = next;
+    writer.accept(next);
+    setTitle(next.title);
+    setIcon(next.icon);
+    setCover(readCover(next.coverData));
+    setFont(next.font);
+    return true;
+  };
   useImperativeHandle(ref, () => ({
+    canReceive(previous) {
+      const current = draft.current;
+      return previous.id === current.id && previous.markdown === current.markdown && previous.title === current.title && idle();
+    },
+    receive: next => receiveLatest.current(next),
     commands() {
       if (database || !ready || !childLayout) return [];
       return [
@@ -786,6 +838,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
             </div>
           </nav>
           <div className="editor-nav-actions">
+            {connection && <LiveUsers view={childLayout?.editor} note={note.id}/>}
             {saveError ? (
               <Button className="retry-save" onClick={() => persist({ ...draft.current, markdown: currentMarkdown() })}>{t("Ponów zapis")}</Button>
             ) : null}
@@ -809,6 +862,8 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
                 <Button onClick={() => runNoteAction(() => documentAction('stats'))}><ChartNoAxesColumn size={17}/>{t("Statystyki")}</Button>
               </div>}
               <div className="note-action-group">
+                {connection && <Button onClick={() => runNoteAction(() => setHistoryOpen(true))}>
+                  <History size={17}/>{t("Historia wersji")}</Button>}
                 {!inTemplateLibrary && <Button onClick={() => runNoteAction(onTogglePin)}>
                   {pinned ? <PinOff size={17}/> : <Pin size={17}/>}{pinned ? t("Odepnij") : t("Przypnij")}
                 </Button>}
@@ -900,6 +955,11 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
             makeDatabase={changeNoteType} copy={markdown => void copyNote(markdown)} />}
       </section>
       {coverOpen && <CoverDialog current={cover} connection={connection} onClose={() => setCoverOpen(false)} onSave={saveCover} />}
+      {historyOpen && connection && <Suspense fallback={null}><LiveHistoryDialog connection={connection} note={note}
+        onClose={() => setHistoryOpen(false)} onRestore={prior => {
+          setHistoryOpen(false);
+          void afterSave(() => onRestoreVersion(prior));
+        }} /></Suspense>}
       {shareOpen && <Suspense fallback={null}><ShareNoteDialog id={note.id} connection={connection} database={config}
         onPrepare={prepareShare} onClose={() => setShareOpen(false)} /></Suspense>}
       {showDock ? <EditorToolbar actions={editingActions} state={childLayout!.editor.state} offset={dock.offset} format={format} headingStyle={headingStyle}

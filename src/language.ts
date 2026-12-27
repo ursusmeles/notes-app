@@ -1,3 +1,4 @@
+import { historyEnglish } from './historyEnglish';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useSyncExternalStore } from 'react';
 import { english as base } from './english';
@@ -7,7 +8,7 @@ import { mediaEnglish } from './mediaEnglish';
 import { notebookEnglish } from './notebookEnglish';
 import { relationsEnglish } from './relationsEnglish';
 import { layoutEnglish } from './layoutEnglish';
-const english: Readonly<Record<string, string>> = { ...base, ...editingEnglish, ...blocksEnglish, ...mediaEnglish, ...notebookEnglish, ...relationsEnglish, ...layoutEnglish };
+const english: Readonly<Record<string, string>> = { ...base, ...editingEnglish, ...blocksEnglish, ...mediaEnglish, ...notebookEnglish, ...relationsEnglish, ...layoutEnglish, ...historyEnglish };
 
 export type LanguagePreference = 'system' | 'pl' | 'en';
 const key = 'notes-language';

@@ -1,3 +1,4 @@
+import { LiveControls } from './LiveControls';
 import { t } from './language';
 import { Clipboard } from '@capacitor/clipboard';
 import { BookOpen, Check, Download, Ellipsis, FolderOpen, KeyRound, Plus, Shield, Upload } from 'lucide-react';
@@ -138,6 +139,7 @@ export function NotebookPicker({ notebooks, activeId, server, recoverable, syncS
       {target.connection && <p className="notebook-status">ID <code>{target.connection.workspace}</code></p>}
       {failure}
       <div className="notebook-controls">
+        {target.connection && <LiveControls key={target.id} id={target.id} />}
         {target.connection && <Button className="db-action" onClick={() => show('access')}>
           <Shield size={15} aria-hidden="true" /> {t("Dostęp i urządzenia")}
         </Button>}

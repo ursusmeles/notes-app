@@ -2,6 +2,15 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.7.0 · 27 December 2026
+
+- Turn on **Live collaboration** in a connected notebook to see other editors’ cursors, selections and changes. Undo applies to your own edits.
+- Notes merges independent offline edits to text, tasks and database properties. Repeated saves reuse a conflict copy while it remains untouched.
+- Preview earlier saves in **Version history** and restore a copy without changing the original.
+- Edit the same Markdown file in another app. Notes compares both versions with the last common file.
+- Connect a [website or blog](docs/websites.md), review imported pages and choose when to publish.
+- The mobile sidebar opens without highlighting the Notes menu. Press Tab to reach it.
+
 ## 1.6.8 · 21 December 2026 (Web) · 27 December 2026 (Android)
 
 - Numbered lists keep the number and period together, with text aligned across all rows.

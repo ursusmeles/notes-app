@@ -35,7 +35,7 @@ module.exports = async ({browser,pageFor,note}) => {
     const marker = (await root.list(dir(''))).find(f=>f.name.startsWith('.notes-')).name;
     const key = marker.slice(7,-5)+'/'+JSON.parse(await read('',marker)).instance;
     const old = await folderState(key);
-    await folderState(key,old.map(({parentId,...entry})=>entry));
+    await folderState(key,old.map(({parentId,text,...entry})=>entry));
     await layout({'2':'1','4':'3','5':'2','7':'1'});
     const raw = await read('','Brief.md');
     const edited = raw.replace('Original','Edited offline').replaceAll('\n','\r\n');
@@ -103,7 +103,59 @@ module.exports = async ({browser,pageFor,note}) => {
     await scan();
     const retry = [interruptedEdit.errors,(await get('4')).markdown,
       (await read('Projects','Member.md')).endsWith(' during copy'),(await api.listNotes(book.id)).length];
-    return {migration,leaf,metadata,app,branch,top,renamed,blocked,stable,retry};
+    // Both sides changed after the same checkpoint. Preserve separate checks,
+    // normalized line endings and the existing folder layout.
+    const member = () => read('Projects','Member.md');
+    const edit = async transform => {
+      const input = await member();
+      await root.replace(dir('Projects'),'Member.md',input,transform(input));
+    };
+    const local = transform => api.changeMarkdown(book.id,'4',n=>({...n,markdown:transform(n.markdown)}));
+    await local(()=>'- [ ] Bread\n- [ ] Milk\n- [ ] Tea');
+    await scan();
+    await local(s=>s.replace('[ ] Bread','[x] Bread'));
+    await edit(s=>s.replace('[ ] Milk','[x] Milk').replaceAll('\n','\r\n'));
+    await scan();
+    const checks = [(await get('4')).markdown,await member(),(await api.listNotes(book.id)).length];
+
+    // A changed file during import should be retried from fresh bytes.
+    await edit(s=>s.replace('Tea','Coffee'));
+    let reads = 0;
+    const racing = await syncFolder({...root,async read(d,n) {
+      if (n==='Member.md' && ++reads===2) await edit(s=>s.replace('Coffee','Water'));
+      return root.read(d,n);
+    }},book,true);
+    const guarded = [racing.errors,(await get('4')).markdown.endsWith('Tea'),(await member()).endsWith('Water')];
+    await scan();
+    guarded.push((await get('4')).markdown.endsWith('Water'));
+
+    // Retry an interrupted write after another app edit. The initial import
+    // must not replay over this later edit or create a recovery copy.
+    await local(s=>s.replace('Bread','Rice'));
+    await edit(s=>s.replace('Milk','Juice'));
+    const failed = await syncFolder({...root,async replace(d,n,expected,data) {
+      if (n==='Member.md') throw new Error('Write interrupted');
+      return root.replace(d,n,expected,data);
+    }},book,true);
+    await local(s=>s.replace('Juice','Cider'));
+    await scan();
+    const replay = [failed.errors,(await get('4')).markdown,(await member()).includes('Cider'),(await api.listNotes(book.id)).length];
+
+    // A real overlap preserves both versions. The next scan must not create
+    // further recovery copies, even if the original file could not be moved.
+    await api.changeMarkdown(book.id,'4',n=>({...n,title:'List',markdown:n.markdown.replace('Water','Soda')}));
+    await edit(s=>s.replace('Water','Lemonade'));
+    const overlap = await syncFolder({...root,async replace(d,n,expected,data) {
+      if (n==='List.md') throw new Error('Rename interrupted');
+      return root.replace(d,n,expected,data);
+    }},book,true);
+    await local(s=>s.replace('Lemonade','Orange'));
+    await scan();
+    await scan();
+    const copies = (await api.listNotes(book.id)).filter(n=>n.markdown.endsWith('Soda'));
+    const recovery = [overlap.errors,overlap.conflicts,copies.length,(await api.listNotes(book.id)).length,
+      (await read('Projects','List.md')).endsWith('Orange')];
+    return {migration,leaf,metadata,app,branch,top,renamed,blocked,stable,retry,checks,guarded,replay,recovery};
   },sample);
   assert.deepEqual(result.migration,[['Archive','Archive.md','Projects','Team'],
     ['Client','Client.md','Projects.md'],['Brief.md','Client.md'],'Edited offline',true,7,'Unrelated']);
@@ -116,6 +168,13 @@ module.exports = async ({browser,pageFor,note}) => {
   assert.deepEqual(result.blocked,[1,null]);
   assert.equal(result.stable,false);
   assert.deepEqual(result.retry,[1,'Original during copy',true,8]);
+  const checks = '- [x] Bread\n- [x] Milk\n- [ ] Tea';
+  assert.equal(result.checks[0],checks);
+  assert.ok(result.checks[1].endsWith(checks));
+  assert.equal(result.checks[2],8);
+  assert.deepEqual(result.guarded,[1,true,true,true]);
+  assert.deepEqual(result.replay,[1,'- [x] Rice\n- [x] Cider\n- [ ] Water',true,8]);
+  assert.deepEqual(result.recovery,[1,1,1,9,true]);
   await page.context().close();
-  console.log('PASS flat upgrade, verified retry, nested files, moves in both directions, database metadata, collisions and cycles');
+  console.log('PASS nested file migration, moves, interrupted writes, simultaneous Markdown edits, races and recovery');
 };

@@ -1,11 +1,12 @@
 {
   "name": "offline-notes",
-  "version": "1.6.8",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "test": "node --test --test-isolation=none scripts/*.test.mjs server/*.test.mjs",
+    "test:live": "node scripts/test-live.mjs && node scripts/test-collaboration.mjs",
     "test:demo": "node scripts/test-demo.mjs",
     "test:browser": "node scripts/browser-tests.cjs",
     "build": "tsc --noEmit && vite build",
@@ -35,7 +36,9 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5",
-    "yaml": "^2.9.1"
+    "ws": "^8.23.4",
+    "yaml": "^2.9.1",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0",

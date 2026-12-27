@@ -1,3 +1,4 @@
+import { useLiveName } from './live';
 import type { Demo } from './demo/Demo';
 import { withInlineAttachments } from './mediaFiles';
 import type { NoteMatch } from './noteReferences';
@@ -131,6 +132,7 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
   const recentKey = notebookStorageKey(notebookId, 'notes-recent');
   const tabsKey = notebookStorageKey(notebookId, 'notes-desktop-tabs');
   const config = notebook?.connection;
+  const liveName = useLiveName(notebookId);
   const currentNotebook = useRef(notebook);
   currentNotebook.current = notebook;
   const [notes, setNotes] = useState<Note[] | null>(null);
@@ -371,7 +373,7 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
         const draft = editor.current?.getDraft();
         if (draft && draft.updatedAt > before.updatedAt) return;
         setSelection(active);
-        setEditorVersion(v => v + 1);
+        if (!editor.current?.receive(active)) setEditorVersion(v => v + 1);
       } else if (!selected.current && !blankTab.current) {
         setSelection(current => current ?? updates[0] ?? null);
       }
@@ -419,14 +421,19 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
     }
   }
 
-  function applyRemote(entries: Note[], changed: Set<string>) {
-    setNotes(entries);
+  function applyRemote(entries: Note[] | undefined, changed: Set<string>, updated: Note[], fork?: Note) {
+    setNotes(current => entries ?? [...(current ?? []).filter(n => !changed.has(n.id)), ...updated].sort(compareNotes));
+    if (fork) setRecovery({ saved: fork, copy: fork });
     const id = selected.current;
     if (id && changed.has(id)) {
-      setSelection(entries.find(n => n.id === id) ?? firstSelection(entries));
-      setEditorVersion(v => v + 1);
+      const next = updated.find(n => n.id === id);
+      if (next && editor.current?.receive(next)) setSelection(next);
+      else {
+        setSelection(next ?? firstSelection(entries ?? updated));
+        setEditorVersion(v => v + 1);
+      }
     } else if (!id && !blankTab.current) {
-      setSelection(current => current ?? firstSelection(entries));
+      setSelection(current => current ?? firstSelection(entries ?? updated));
     }
   }
   async function captureShare(destination: Notebook, capture: SharedCapture) {
@@ -453,13 +460,32 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
   }
 
   const running = useRef<Promise<boolean> | null>(null);
+  const queuedSync = useRef(false);
+  const lastRefresh = useRef(0);
+  const retryTimer = useRef(0);
+  const disposed = useRef(false);
+  useEffect(() => {
+    disposed.current = false;
+    return () => { disposed.current = true; clearTimeout(retryTimer.current); };
+  }, []);
   function runSync(): Promise<boolean> {
     const current = currentNotebook.current;
-    if (!current?.connection) return Promise.resolve(false);
-    if (running.current) return running.current;
+    if (!current?.connection || disposed.current) return Promise.resolve(false);
+    if (running.current) {
+      queuedSync.current = true;
+      return running.current;
+    }
     setSyncing(true);
-    void refreshNotebook(current, () => currentNotebook.current === current).catch(() => {});
-    running.current = sync(notebookId, current.connection, applyRemote, () => editing.current).then(synced => {
+    if (Date.now() - lastRefresh.current > 30000) {
+      lastRefresh.current = Date.now();
+      void refreshNotebook(current, () => currentNotebook.current === current).catch(() => {});
+    }
+    running.current = sync(notebookId, current.connection, applyRemote, () => editing.current,
+      liveName === null ? undefined : existing => !!editor.current?.canReceive(existing),
+      () => {
+        clearTimeout(retryTimer.current);
+        retryTimer.current = window.setTimeout(() => void runSync(), 500);
+      }).then(synced => {
       if (!synced) return false;
       setSyncError(false);
       setLastSyncedAt(Date.now());
@@ -470,7 +496,13 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
       setSyncStatus(e instanceof Error && !(e instanceof TypeError) && e.name !== 'TimeoutError'
         ? e.message : t("Brak połączenia. Notes ponowi synchronizację."));
       return false;
-    }).finally(() => { running.current = null; setSyncing(false); });
+    }).finally(() => {
+      running.current = null;
+      if (queuedSync.current) {
+        queuedSync.current = false;
+        void runSync();
+      } else setSyncing(false);
+    });
     return running.current;
   }
 
@@ -500,7 +532,8 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
       }
     } finally { manualSync.current = false; }
   }
-  useNotebookSync(notebookId, config, editing.current, runSync, (ids, updates) => {
+  useNotebookSync(notebookId, config, editing.current, liveName,
+    !websiteId && (desktop || !drawerOpen) ? activeNote?.id ?? null : null, runSync, (ids, updates) => {
     const changed = new Set(ids);
     setNotes(previous => [...(previous ?? []).filter(n => !changed.has(n.id)), ...updates].sort(compareNotes));
     const active = selected.current;
@@ -1029,7 +1062,8 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
     ...(searchOpen && (desktop || !drawerOpen) ? editor.current?.commands() ?? [] : []),
   ];
   const sidebar = <>
-    <header className="library-header">
+    {/* Give showModal a neutral first target without adding a keyboard stop. */}
+    <header className="library-header" tabIndex={desktop ? undefined : -1}>
       <NotesMenu headingId="drawer-title" options={options} configure={()=>setDailyOpen(true)} toggle={key => {
         const next = { ...options, [key]: !options[key] };
         setOptions(next);
@@ -1137,6 +1171,10 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
         <NoteEditor titleRequest={request} match={searchMatch?.id === activeNote.id ? searchMatch : undefined} onMatch={() => setSearchMatch(undefined)} positionKey={desktop ? tabsKey + ':position:' + activeTab : tabsKey + ':mobile:' + activeNote.id}
           key={activeTab + ':' + activeNote.id + ':' + editorVersion} notebookId={notebookId} connection={config} note={activeNote}
           tabs={tabRow} onOpenTab={desktop ? addTab : undefined}
+          onRestoreVersion={prior => commitNewNote({
+            ...prior, id: crypto.randomUUID(), title: prior.title + t(" (przywrócona)"), archivedAt: null,
+            parentId: null, position: 0, updatedAt: Date.now(),
+          })}
           onSaveTemplate={templateIds.has(activeNote.id) ? undefined : saveAsTemplate}
           inTemplateLibrary={editorLibrary === 'templates'}
           libraryLabel={dailyCrumb ? t("Notatki dzienne") : undefined}

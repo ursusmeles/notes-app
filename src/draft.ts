@@ -1,3 +1,4 @@
+import { mergeText } from '../shared/mergeNotes.mjs';
 import type { Note } from './noteModel';
 
 const fields = ['title', 'markdown', 'font', 'icon', 'coverData'] as const;
@@ -10,7 +11,13 @@ export function mergeDraft(base: Note, draft: Note, latest: Note | undefined, su
   let conflict = false;
   for (const field of fields) {
     if (base[field] === draft[field]) continue;
-    if (latest[field] !== base[field] && latest[field] !== draft[field]) conflict = true;
+    if (latest[field] !== base[field] && latest[field] !== draft[field]) {
+      if (field === 'markdown') {
+        const merged = mergeText(base.markdown, draft.markdown, latest.markdown);
+        if (merged !== null) { saved.markdown = merged; continue; }
+      }
+      conflict = true;
+    }
     Object.assign(saved, { [field]: draft[field] });
   }
   if (!conflict) return { saved };
@@ -51,5 +58,7 @@ export function draftWriter(initial: Note, save: (base: Note, draft: Note) => Pr
       return active ??= Promise.resolve().then(drain);
     },
     latest() { return saved; },
+    busy() { return Boolean(active); },
+    accept(note: Note) { base = saved = note; },
   };
 }

@@ -1,11 +1,13 @@
+import { mergeNotes } from '../shared/mergeNotes.mjs';
+import { deviceId } from './live';
 import { t } from './language';
 import { uploadAttachments } from './attachments';
 import { type Note } from './noteModel';
 import { applySync, pendingIds, listNotes, libraryHeaders, notebookStorageKey, readCheckpoint, withNotesLock } from './notes';
 import { readRegistry, type Connection } from './notebooks';
 
-type SyncPayload = { workspace: string; revision: number; changes: { id: string; base: string | null; note: Note | null }[] };
-const protocols = new Map<string, { databases: boolean; covers: boolean; delta: boolean; checkedAt: number }>();
+type SyncPayload = { clientId?: string; workspace: string; revision: number; changes: { id: string; base: string | null; note: Note | null }[] };
+const protocols = new Map<string, { databases: boolean; covers: boolean; delta: boolean; collaboration: boolean; checkedAt: number }>();
 
 async function requestEndpoint(server: string, path: string, token: string, body?: SyncPayload) {
   const response = await fetch(server + path, {
@@ -24,8 +26,8 @@ async function request(server: string, token: string, body: SyncPayload) {
   let protocol = protocols.get(server);
   if (!protocol || Date.now() - protocol.checkedAt > 300000) {
     const response = await requestEndpoint(server, '/api/sync', token);
-    const { databaseProtocol, coverProtocol, deltaProtocol } = await response.json();
-    protocol = { databases: databaseProtocol === 2, covers: coverProtocol === 1, delta: deltaProtocol === 1, checkedAt: Date.now() };
+    const { databaseProtocol, coverProtocol, deltaProtocol, collaborationProtocol } = await response.json();
+    protocol = { databases: databaseProtocol === 2, covers: coverProtocol === 1, delta: deltaProtocol === 1, collaboration: collaborationProtocol === 1, checkedAt: Date.now() };
     protocols.set(server, protocol);
   }
   if (!protocol.covers && body.changes.some(change => change.note?.coverData)) {
@@ -34,6 +36,7 @@ async function request(server: string, token: string, body: SyncPayload) {
   if (!protocol.databases && body.changes.some(change => change.note?.databaseData)) {
     throw new Error(t("Zaktualizuj serwer Notes, aby synchronizować bazy danych."));
   }
+  if (!protocol.collaboration) delete body.clientId;
   return requestEndpoint(server, protocol.delta ? '/api/sync-v4' : protocol.covers ? '/api/sync-v3' : protocol.databases ? '/api/sync-v2' : '/api/sync', token, body);
 }
 
@@ -50,7 +53,7 @@ async function fingerprints(notes: Note[]) {
   return new Map(await Promise.all(notes.map(async n => [n.id, await fingerprint(n)] as const)));
 }
 
-function validNote(n: Note) {
+export function validNote(n: Note) {
   return n && typeof n.id === 'string' && typeof n.title === 'string' && typeof n.markdown === 'string'
     && (n.font === 'sans' || n.font === 'mono')
     && (n.icon === null || typeof n.icon === 'string') && (n.parentId === null || typeof n.parentId === 'string')
@@ -60,8 +63,8 @@ function validNote(n: Note) {
     && (n.coverData === undefined || typeof n.coverData === 'string');
 }
 
-export async function sync(notebookId: string, config: Connection, onApplied: (notes: Note[], changed: Set<string>) => void,
-  editingId: () => string | null) {
+export async function sync(notebookId: string, config: Connection, onApplied: (notes: Note[] | undefined, changed: Set<string>, updated: Note[], fork?: Note) => void,
+  editingId: () => string | null, canReceive?: (current: Note) => boolean, retry?: () => void) {
   return navigator.locks.request(notebookStorageKey(notebookId, 'notes-sync'), { ifAvailable: true }, async lock => {
     if (!lock) return false;
     const { before, checkpoint, dirty } = await withNotesLock(notebookId, async () => {
@@ -83,7 +86,7 @@ export async function sync(notebookId: string, config: Connection, onApplied: (n
     // when the server revision has not changed since the app was upgraded.
     const revision = checkpoint?.incremental ? checkpoint.revision : -1;
     const response = await request(config.server, config.token, {
-      workspace: config.workspace, revision, changes,
+      workspace: config.workspace, revision, changes, clientId: deviceId(notebookId),
     });
     if (response.status === 204 && dirty?.length === 0) return true;
     const result = response.status === 204
@@ -110,21 +113,42 @@ export async function sync(notebookId: string, config: Connection, onApplied: (n
       const removed: string[] = [];
       const updated: Note[] = [];
       const held = (await navigator.locks.query()).held ?? [];
-      let deferred = false;
+      type Receipt = { id: string; hash: string | null; status: string; fork?: string };
+      const receipts = new Map<string, Receipt>();
+      if (Array.isArray(result.acks)) for (const ack of result.acks as Receipt[]) {
+        if (ack && selected.has(ack.id) && ack.hash === (sent.get(ack.id) ?? null)) receipts.set(ack.id, ack);
+      }
+      let fork: Note | undefined;
+      let deferred = false, retrySoon = false;
       for (const id of ids) {
         const n = current.get(id);
         const atSend = local.get(id);
-        const next = incoming.get(id);
+        let next = incoming.get(id);
         const localMoved = selected.has(id)
           ? (n && fingerprintData(n)) !== (atSend && fingerprintData(atSend))
           : pending.has(id);
         const prior = selected.has(id) ? sent.get(id) : priorHash(id);
         const hash = response.status === 204 ? prior : remoteHashes.get(id);
         if (hash !== prior) {
-          if (localMoved || editingId() === id || held.some(lock => lock.name === notebookStorageKey(notebookId, 'notes-edit-' + id))) {
+          const receipt = receipts.get(id);
+          const editing = editingId() === id;
+          const locks = held.filter(lock => lock.name === notebookStorageKey(notebookId, 'notes-edit-' + id));
+          const blocked = locks.length > (editing ? 1 : 0);
+          // If the user typed while the response was on the wire, carry only
+          // those new edits forward. The pending row must survive this commit.
+          if (localMoved && atSend && next && n && receipt?.status === 'merged') {
+            next = mergeNotes(atSend, n, next) ?? undefined;
+          } else if (localMoved) {
             deferred = true;
+            retrySoon = true;
             continue;
           }
+          if (blocked || (localMoved && !next) || (editing && (!n || !next || !canReceive?.(n)))) {
+            deferred = true;
+            retrySoon ||= !blocked && !!next && !!canReceive;
+            continue;
+          }
+          if (receipt?.fork) fork = incoming.get(receipt.fork);
           changed.add(id);
           if (next) updated.push(next);
           else removed.push(id);
@@ -136,7 +160,12 @@ export async function sync(notebookId: string, config: Connection, onApplied: (n
       await applySync(notebookId, clear, removed, updated, {
         workspace: config.workspace, revision: deferred ? revision : result.revision, incremental: true, hashes,
       });
-      if (changed.size) onApplied(await libraryHeaders(notebookId), changed);
+      // A keystroke on a second device should not read the entire library.
+      if (changed.size) {
+        const refresh = revision < 0 || removed.length > 0 || updated.length > 20;
+        onApplied(refresh ? await libraryHeaders(notebookId) : undefined, changed, updated, fork);
+      }
+      if (retrySoon) retry?.();
       return true;
     });
   });

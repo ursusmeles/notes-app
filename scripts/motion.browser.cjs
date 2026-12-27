@@ -112,6 +112,14 @@ module.exports = async function motion({ browser, pageFor, note, read, waitForSt
   // Sample the actual release animations at fixed times, independent of CI frame rate.
   const phone = await pageFor(browser, [note(1)], true);
   const drawer = phone.locator('.note-drawer');
+  const neutralDrawer = async () => {
+    await drawer.waitFor();
+    assert.ok(await drawer.evaluate(panel => document.activeElement === panel.querySelector('.library-header')));
+    assert.equal(await drawer.locator('button:focus-visible').count(), 0);
+  };
+  await neutralDrawer();
+  await phone.keyboard.press('Tab');
+  await drawer.locator('.notes-menu-trigger:focus-visible').waitFor();
   const release = async (distance, elapsed) => {
     await phone.waitForSelector('.note-drawer[open]:not([data-tracking])');
     const result = await drawer.evaluate(async (panel, {distance, elapsed}) => {
@@ -148,6 +156,7 @@ module.exports = async function motion({ browser, pageFor, note, read, waitForSt
   };
   const drag = await release(180,120);
   await phone.locator('.back-button').tap();
+  await neutralDrawer();
   const flick = await release(180,36);
   assert.ok(flick < drag);
   await phone.locator('.back-button').tap();

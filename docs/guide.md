@@ -30,9 +30,9 @@ Notes saves local notebooks in your Edge profile. [Export them](#sync-share-and-
 2. Select **Connect folder** under **Local markdown folder**. Choose an empty, private folder on this device. Anyone with access to it can read your notes.
 3. Notes creates a folder for each notebook. Edit a file in any text editor, or add a new `.md` file to create a note. Keep the `notes-id` line. To rename a note, edit its title in Notes or the quoted `title` in the file.
 
-Notes checks the folder while open and when you return. Offline edits sync with your server when you reconnect. If both copies changed, Notes keeps a recovered copy. Delete notes in Notes. Missing files are recreated. Disconnecting leaves the files on your device.
+Notes checks the folder while open and when you return. Offline edits sync with your server when you reconnect. If both copies changed, Notes compares the two edits with the last common file. It combines independent changes and keeps a recovered copy when edits overlap. If the same file was moved to two different parents, resolve the move before syncing files again. Delete notes in Notes. Missing files are recreated. Disconnecting leaves the files on your device.
 
-On desktop, Notes organises existing files into folders on the first sync. A parent note lives in `Projects/Projects.md` and its child in `Projects/Client.md`. Move a file or a whole note folder between Notes folders in the same notebook to move it in the app. Moving into or out of a database changes which entries it shows. Leave the hidden `.notes-…` files in place.
+On desktop and Android, Notes organises existing files into folders on the first sync. A parent note lives in `Projects/Projects.md` and its child in `Projects/Client.md`. Move a file or a whole note folder between Notes folders in the same notebook to move it in the app. Moving into or out of a database changes which entries it shows. Leave the hidden `.notes-…` files in place.
 
 In desktop Edge or Chrome, edit database values at the top of each file. For example, change `Date: 2027-01-05` or `Done: false`. Use existing labels for tags, such as `Tags: ["Work"]`. Set a value to `null` to clear it. Notes calculates formulas and rollups.
 
@@ -172,7 +172,11 @@ With automatic updates on, checked posts publish after sync. Untick **Publish** 
 
 Open the notebook picker at the bottom of the sidebar. In **Notebooks**, choose **Join with a key** and enter the server’s HTTPS address and invitation key. See [server setup](self-hosting.md#set-up-access) to create a notebook or manage access.
 
-Edits save locally and sync while Notes is open. If two devices edit the same note offline, look for a second copy at the top level of the notebook. Compare the copies before deleting either one.
+Edits save locally and sync while Notes is open. To edit together, update the server and each app to 1.7 or later. Open the notebook picker, choose **⋯** beside a connected notebook and enable **Live collaboration** on each device. You can enter a display name. Other people in the same note can see your name, cursor and selection while you have it open.
+
+You can keep working offline. When you reconnect, Notes combines independent edits to text, tasks and database fields. If two people rewrite the same passage or change a property to conflicting values, look for a conflict copy at the top level. Compare it with the original before deleting either one.
+
+Choose **⋯ → Version history** on a synced note to preview previous saves from the server. **Restore as copy** creates a separate note at the top level. It leaves the original and its children in place. History is limited and permanent deletion removes it.
 
 The server can read synced notes. On a connected notebook, **Share…** creates a live, read-only link. Anyone with the URL can read it. Check the fields and expiry before creating a link. **Change link** invalidates the previous URL. Embedded views, relations and rollups stay private. A view filtered by a relation or rollup cannot be shared.
 

@@ -33,6 +33,7 @@ Paths below start in `src/`. Pick the relevant scenarios from the last column fo
 - Daily notes use stable `notes-day-YYYY-MM-DD` IDs. Derive dates from IDs even after renames or moves. Keep legacy journal records intact. `libraryHeaders` reads the old parent body to check for user content.
 - Keep notebook content out of the service worker cache. `vite.config.ts` builds the offline asset list and `src/service-worker.js` bypasses API and public share requests. Search caches can be rebuilt from note bodies.
 - Keep the order and presence of fields in `src/sync.ts` fingerprints aligned with `server/store.mjs`. Hashes determine whether an edit conflicts. Preserve edits made during an in-flight sync.
+- For 1.7 sync changes, build and run `npm run test:live` with local Chromium. Keep WebSocket presence and revision signals scoped to the authorized notebook. Writes, history, merge bases and receipts belong to the same SQLite transaction. Preserve client checkpoints when edits occur in flight.
 - Notes 1.5 negotiates sync v4 when the server advertises `deltaProtocol: 1`. The first v4 exchange requests revision `-1` to replace old projections. Later deltas omit unchanged rows and identify deletions in `removed`.
 - Android 1.4 uses v3. `server/legacyDatabase.mjs` hides relation, rollup and progress fields and maps gallery and timeline to tables on the wire. Retain the full database on disk and restore hidden data when merging older edits. Test both directions in `server/legacyDatabase.test.mjs`.
 

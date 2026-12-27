@@ -1,10 +1,11 @@
+import { connectLive, showNote } from './live';
 import { useEffect, useRef } from 'react';
 import { libraryHeaders, notebookStorageKey, subscribeChanges } from './notes';
 import type { Note } from './noteModel';
 import type { Notebook } from './notebooks';
 
 export function useNotebookSync(notebookId: string, config: Notebook['connection'], editId: string | null,
-  runSync: () => Promise<boolean>, changed: (ids: string[], updates: Note[]) => void) {
+  name: string | null, room: string | null, runSync: () => Promise<boolean>, changed: (ids: string[], updates: Note[]) => void) {
   const callbacks = useRef({ runSync, changed });
   callbacks.current = { runSync, changed };
   useEffect(() => {
@@ -15,10 +16,20 @@ export function useNotebookSync(notebookId: string, config: Notebook['connection
     return release;
   }, [editId, notebookId]);
   useEffect(() => {
+    if (!config || name === null) return;
+    showNote(room);
+    return () => showNote(null);
+  }, [room, name, config?.workspace]);
+  useEffect(() => {
     let live = true;
-    let timer: number;
+    let timer = 0;
     const run = () => { if (!document.hidden) void callbacks.current.runSync(); };
-    const soon = () => { clearTimeout(timer); timer = window.setTimeout(run, 900); };
+    const soon = () => {
+      if (timer && name !== null) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => { timer = 0; run(); }, name === null ? 900 : 120);
+    };
+    const close = config && name !== null ? connectLive(notebookId, config, name, soon) : undefined;
     const onSaved = (event: Event) => { if ((event as CustomEvent<string>).detail === notebookId) soon(); };
     const stop = subscribeChanges(notebookId, ids => {
       if (!ids.length) return;
@@ -33,11 +44,12 @@ export function useNotebookSync(notebookId: string, config: Notebook['connection
     document.addEventListener('visibilitychange', soon);
     return () => {
       live = false;
+      close?.();
       clearTimeout(timer); clearInterval(poll);
       window.removeEventListener('notes-saved', onSaved);
       stop();
       window.removeEventListener('online', soon);
       document.removeEventListener('visibilitychange', soon);
     };
-  }, [notebookId, config?.server, config?.token, config?.workspace]);
+  }, [notebookId, config?.server, config?.token, config?.workspace, name]);
 }

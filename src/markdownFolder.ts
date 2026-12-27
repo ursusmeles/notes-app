@@ -6,9 +6,13 @@ import { asDraft } from './databaseModel';
 import type { Note } from './noteModel';
 import { fieldsMatch, fieldsOf, formatMarkdown, mergeFields, parseMarkdown, type Field, type Frontmatter } from './markdownProperties';
 import { assetWriter, publishMetadata, removeManifest, type Metadata } from './portableFolder';
+import { mergeText, mergeTextLimit } from '../shared/mergeNotes.mjs';
 
 type Baseline = {
   id: string; path: string; title: string; body: string; raw: string; updatedAt: number;
+  // Device-only. Blobs let IndexedDB load the index without decoding every
+  // note on each scan. Older checkpoints have only the digest.
+  text?: Blob | null;
   // Absent on the old flat layout. Its file locations never imply a move.
   parentId?: string | null;
   fields?: Field[];
@@ -68,19 +72,28 @@ async function load(tree: MarkdownTree, entry: Entry, newEntry = false): Promise
 
 async function reconcile(notebook: string, note: Note, disk: Disk, base: Baseline | undefined,
   report: Report, tree: MarkdownTree, notes: Map<string, Note>) {
-  const moved = base?.parentId !== undefined && base.parentId === note.parentId && base.path !== disk.entry.name;
-  const parentId = moved ? tree.parent(disk.entry.name, note.id) : note.parentId;
+  const fileParent = tree.parent(disk.entry.name, note.id);
+  const moved = base?.parentId !== undefined && base.path !== disk.entry.name && fileParent !== base.parentId;
+  if (moved && note.parentId !== base.parentId && note.parentId !== fileParent) throw new Error('Conflicting moves');
+  const parentId = moved ? fileParent : note.parentId;
   const parent = note.parentId ? notes.get(note.parentId) : undefined;
   const merged = mergeFields(note, parent, disk.properties, base?.fields);
   const title = disk.title ?? base?.title ?? note.title;
   const localBody = body(note.markdown);
   const useBody = disk.markdown !== localBody && await digest(disk.markdown) !== base?.body;
   const useTitle = title !== base?.title && title !== note.title;
-  if (!useTitle && !useBody && parentId === note.parentId && merged.note === note) return note;
-  const conflict = merged.conflict || (useTitle && note.title !== base?.title) ||
-    (useBody && await digest(localBody) !== base?.body);
+  let conflict = merged.conflict || (useTitle && note.title !== base?.title);
+  let markdown = useBody ? disk.markdown : note.markdown;
+  if (useBody && await digest(localBody) !== base?.body) {
+    const combined = base?.text ? mergeText(await base.text.text(), localBody, disk.markdown) : null;
+    if (combined === null) conflict = true;
+    else markdown = combined;
+  }
+  if (!useTitle && markdown === note.markdown && parentId === note.parentId && merged.note === note) return note;
+  // An external editor may still be saving the file while we scan other notes.
+  if (await tree.read(disk.entry.name) !== disk.raw) throw new Error('File changed during import');
   const saved = await saveFolderEdit(notebook, note, { ...merged.note, parentId, title: useTitle ? title : note.title,
-    markdown: useBody ? disk.markdown : note.markdown }, conflict);
+    markdown }, conflict);
   report.changed = true;
   if (conflict) report.conflicts++;
   return saved;
@@ -135,7 +148,7 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
   const writer = root.assets && assetWriter(root, dir, notebook);
   const properties = (note: Note) => writer ? fieldsOf(note, note.parentId ? notes.get(note.parentId) : undefined) : [];
   function upToDate(note: Note | undefined, base: Baseline) {
-    if (!note || note.updatedAt !== base.updatedAt) return false;
+    if (!note || base.text === undefined || note.updatedAt !== base.updatedAt) return false;
     if (!writer) return true;
     const saved = base.record;
     return saved && saved.parentId === note.parentId && saved.position === note.position &&
@@ -147,10 +160,25 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
   const skip = new Set<string>();
   const added: Disk[] = [];
   let dirty = false;
-  const remember = async (n: Note, path: string, raw: string, stat?: Entry) => {
-    state.set(n.id, {fields: properties(n), record: await writer?.(n),
-      id: n.id, path, parentId: n.parentId, title: n.title, updatedAt: n.updatedAt, raw: await digest(raw),
-      body: await digest(body(n.markdown)), size: stat?.size, modified: stat?.modified, checked: Date.now()});
+  const remember = async (n: Note, path: string, raw: string, stat?: Entry, imported?: Disk) => {
+    const previous = state.get(n.id);
+    const markdown = imported?.markdown ?? body(n.markdown);
+    const hash = await digest(markdown);
+    const text = previous?.body === hash && previous.text !== undefined ? previous.text :
+      markdown.length > mergeTextLimit ? null : new Blob([markdown]);
+    const fields = properties(n);
+    if (imported && previous?.fields) {
+      // The record may contain local changes that have not yet reached disk.
+      // Keep old values for the properties still unchanged in that file.
+      for (const [index, field] of fields.entries()) {
+        const old = previous.fields.find(f => f.id === field.id);
+        if (old && JSON.stringify(imported.properties.get(old.key)) === JSON.stringify(old.shown)) fields[index] = old;
+      }
+    }
+    state.set(n.id, {fields, record: imported ? undefined : await writer?.(n),
+      id: n.id, path, parentId: imported ? tree.parent(path, n.id) : n.parentId, title: imported?.title ?? n.title,
+      updatedAt: n.updatedAt, raw: await digest(raw), body: hash, text,
+      size: stat?.size, modified: stat?.modified, checked: Date.now()});
     dirty = true;
   };
 
@@ -208,8 +236,12 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
     const batch = changed.slice(offset, offset + 40);
     for (const note of await listNotes(notebook.id, batch.map(n => n.id))) {
       try {
-        const saved = await reconcile(notebook.id, note, disk.get(note.id)!, state.get(note.id), report, tree, notes);
+        const file = disk.get(note.id)!;
+        const saved = await reconcile(notebook.id, note, file, state.get(note.id), report, tree, notes);
         notes.set(note.id, saved);
+        // The import succeeded even if writing the combined version fails.
+        // Retry against the exact file we consumed, never replay its changes.
+        if (saved !== note) await remember(saved, file.entry.name, file.raw, undefined, file);
       } catch {
         skip.add(note.id);
         report.errors++;
@@ -233,6 +265,7 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
         parentId, archivedAt: null, position: --position, updatedAt: Date.now(),
       };
       const entry = asDraft(mergeFields(draft, parentId ? notes.get(parentId) : undefined, file.properties).note, false);
+      if (await tree.read(path) !== file.raw) throw new Error('File changed during import');
       const note = existing ?? await saveFolderEdit(notebook.id, undefined, entry);
       report.changed = true;
       if (note.markdown !== file.markdown || current.has(id) || note.databaseData !== entry.databaseData) throw new Error('Changed during import');

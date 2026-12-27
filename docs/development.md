@@ -34,6 +34,7 @@ To use the existing Notes HTTP listener, put the public demo build in `dist-demo
 | --- | --- |
 | `npm test` | Server, sync compatibility, SQLite adapter, offline shell and design tokens |
 | `npm run build` | Strict TypeScript checks and a production Vite build in `dist/` |
+| `npm run test:live` | After building, test the WebSocket server and two separate Chromium profiles on loopback |
 | `npm run test:browser` | All Chromium scenarios |
 | `npm run test:browser -- spacing layouts` | Only the named scenarios |
 
@@ -44,6 +45,12 @@ NOTES_PREVIEWS=artifacts/previews npm run test:browser -- layouts linked
 ```
 
 Browser timings depend on the machine. Check Android keyboard, gestures, shares and installation on a device when those paths change. The SQLite test replaces the native bridge.
+
+## Live editing
+
+The authenticated WebSocket carries presence and revision notifications. Content still goes through sync v4. A missed notification is recovered by the next poll. The server advertises `collaborationProtocol: 1`. New clients include a random installation ID. Receipts and previous versions are scoped to a notebook and committed in the same SQLite transaction as the change.
+
+[Merge rules](../shared/mergeNotes.mjs) compare both edits with a common version, including database fields and collections keyed by ID. The server uses [Yjs](../shared/mergeConcurrent.mjs) for simultaneous plain-text insertions at the same offset. Markdown remains the persisted document. Missing ancestors and ambiguous replacements produce a separate copy. [Editor transactions](../src/liveEditor.tsx) map selections through incoming changes and exclude those changes from local undo.
 
 ## Find the code
 

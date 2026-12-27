@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { attachLive } from './live.mjs';
 import { createReadStream, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
@@ -108,7 +110,8 @@ if (command) {
       const enrollPath = req.url === '/api/notebooks/device';
       const notebookPath = req.url === '/api/notebooks' || req.url === '/api/notebooks/current' || manageNotebook || importPath || enrollPath;
       const unsplashUrl = req.url?.startsWith('/api/unsplash/') ? new URL(req.url, 'http://localhost') : null;
-      if (syncPath || notebookPath || unsplashUrl || noteShare || website) {
+      const history = /^\/api\/notes\/([a-zA-Z0-9-]{1,128})\/history(?:\/([a-f0-9]{64}))?$/.exec(req.url);
+      if (history || syncPath || notebookPath || unsplashUrl || noteShare || website) {
         // The Android WebView is cross-origin. The desktop app uses the API on its own origin.
         if (req.headers.origin === 'https://localhost') {
           res.setHeader('Access-Control-Allow-Origin', 'https://localhost');
@@ -138,11 +141,20 @@ if (command) {
         }
         const notebook = notebooks.authorize(token);
         if (!notebook) return reply(401);
+        if (history) {
+          if (req.method !== 'GET') return reply(405);
+          const data = notebooks.useStore(notebook, db => history[2] ? db.version(history[1], history[2]) : db.history(history[1]));
+          return data ? reply(200, history[2] ? { note: data } : { versions: data }) : reply(404);
+        }
         if (website) {
           if (!['GET', 'POST'].includes(req.method)) return reply(405);
           const action = req.method === 'POST' ? await jsonBody(req, 512 * 1024 + 1024) : undefined;
           if (notebooks.authorize(token)?.id !== notebook.id) return reply(401);
-          return reply(200, notebooks.websites.manage(notebook, website[1], action));
+          const status = notebooks.websites.manage(notebook, website[1], action);
+          if (action?.action === 'connect' || action?.action === 'connectBlog') {
+            notify(notebook.id, notebooks.useStore(notebook, db => db.info().revision));
+          }
+          return reply(200, status);
         }
         if (noteShare) {
           if (!['GET', 'POST'].includes(req.method)) return reply(405);
@@ -174,13 +186,17 @@ if (command) {
           return reply(405);
         }
         if (req.method === 'GET') {
-          return reply(200, notebooks.useStore(notebook, db => ({ ...db.info(), databaseProtocol: 2, coverProtocol: 1, deltaProtocol: 1 })));
+          return reply(200, notebooks.useStore(notebook, db => ({ ...db.info(), databaseProtocol: 2, coverProtocol: 1, deltaProtocol: 1, collaborationProtocol: 1 })));
         }
         if (req.method !== 'POST') return reply(405);
         const payload = await jsonBody(req, 16 * 1024 * 1024);
         if (notebooks.authorize(token)?.id !== notebook.id) return reply(401);
         const result = notebooks.useStore(notebook, db => {
-          const synced = db.sync(payload, req.url !== '/api/sync', coverSync, delta);
+          const before = db.info().revision;
+          const clientId = delta && typeof payload?.clientId === 'string' && /^[a-f0-9-]{36}$/.test(payload.clientId)
+            ? createHash('sha256').update(token + ':' + payload.clientId).digest('hex') : undefined;
+          const synced = db.sync(payload, req.url !== '/api/sync', coverSync, delta, clientId);
+          if (synced && synced.revision !== before) notify(notebook.id, synced.revision, token, payload.clientId);
           if (payload.changes.length) publish(() => notebooks.websites.synced(notebook, db));
           return synced;
         });
@@ -193,7 +209,7 @@ if (command) {
           !/^\/(assets|icons|licenses)\/[\w.-]+$/.test(path)) return reply(404);
       const file = resolve(root, path === '/' || sharePage ? 'index.html' : path.slice(1));
       if (!file.startsWith(root + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) return reply(404);
-      res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+      res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https: wss: ws://localhost:* ws://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
       if (path.startsWith('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       if (sharePage) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
       res.setHeader('Content-Type', types[extname(file)] || 'application/octet-stream');
@@ -204,6 +220,7 @@ if (command) {
       reply(error instanceof RequestError ? error.status : 500);
     }
   });
+  const notify = attachLive(serve, notebooks, demoHost);
   serve.requestTimeout = 30_000;
   serve.listen(Number(process.env.PORT || 8787), process.env.NOTES_BIND || '127.0.0.1');
 }

@@ -1,4 +1,10 @@
 export const english: Readonly<Record<string, string>> = {
+  "Wspólna edycja na żywo": "Live collaboration",
+  "Wyświetlana nazwa": "Display name",
+  "Wyświetlana nazwa (opcjonalnie)": "Display name (optional)",
+  "Współautor": "Collaborator",
+  "Historia wersji": "Version history",
+  " (przywrócona)": " (restored)",
   "Zresetuj": "Reset",
   "Demo · Zapisano lokalnie": "Demo · Saved locally",
   "Przykładowy notes": "Sample notebook",

@@ -1,0 +1,33 @@
+.live-controls { flex-basis: 100%; min-width: 0; display: grid; gap: var(--space-1); }
+.live-controls label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; min-height: 34px;
+  padding-inline: 10px; cursor: pointer; border-radius: var(--radius); }
+.live-controls .db-input { margin-bottom: var(--space-1); }
+@media (hover: hover) { .live-controls label:hover { background: var(--hover); } }
+@media (pointer: coarse) { .live-controls label { min-height: var(--tap); } }
+.live-users { display: flex; padding-inline: .4rem; }
+.live-users > span { display: grid; place-items: center; width: 1.65rem; height: 1.65rem;
+  color: var(--peer); background: color-mix(in oklch, var(--peer) 14%, var(--background, canvas));
+  font-weight: 600; font-size: .75rem; border-radius: 50%; }
+.live-users > span + span { margin-inline-start: -.2rem; }
+.live-caret { position: relative; pointer-events: none; user-select: none; border-inline-start: 2px solid var(--peer); margin-inline-end: -2px; }
+.live-caret::before { content: ''; position: absolute; inset: -2px auto auto -3px;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--peer); }
+.live-highlight { background: color-mix(in oklch, var(--peer) 22%, transparent); }
+.live-caret[data-name]::after {
+  content: attr(data-name);
+  position: absolute;
+  inset: auto auto calc(100% + 2px) -2px;
+  max-width: 10rem;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  font: 500 11px/1.5 system-ui, sans-serif;
+  letter-spacing: normal;
+  background: var(--peer);
+  color: oklch(16% 0 0);
+  padding: 1px 5px;
+  border-radius: 4px 4px 4px 0;
+  animation: live-name 1.8s ease-out both;
+}
+@keyframes live-name { 75% { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .live-caret[data-name]::after { display: none; } }
