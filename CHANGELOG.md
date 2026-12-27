@@ -2,7 +2,7 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
-## 1.6.8 · 21 December 2026 · Web
+## 1.6.8 · 21 December 2026 (Web) · 27 December 2026 (Android)
 
 - Numbered lists keep the number and period together, with text aligned across all rows.
 - Checklists created from numbered lists now show all four task options and remember their settings.
