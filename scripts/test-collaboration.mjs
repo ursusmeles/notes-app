@@ -105,6 +105,12 @@ await withLiveServer(async ({ origin, owner, request, enroll }) => {
     await text(b, 'South coast road');
     console.log('PASS All tasks updates the other device’s checklist while its editor retains focus');
 
+    // Let several more keystrokes land before a write is acknowledged.
+    await Promise.all([a, b].map(page => page.route('**/api/sync-v4', async route => {
+      const response = await route.fetch();
+      await new Promise(resolve => setTimeout(resolve, 70));
+      await route.fulfill({ response });
+    })));
     await Promise.all([focus(a, 0), focus(b, 1)]);
     const left = ' follows the western spur.';
     const right = ' continues to the beach.';

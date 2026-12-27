@@ -1,3 +1,4 @@
+import { mergeText } from '../shared/mergeNotes.mjs';
 import { LiveUsers, liveDecorations, patchDocument } from './liveEditor';
 import { showSelection } from './live';
 import { blockShortcuts, blockSelectionShortcut, taskPress, undoShortcut } from './editorInput';
@@ -26,7 +27,7 @@ import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip';
 import { listItem } from '@milkdown/crepe/feature/list-item';
 import { placeholder, placeholderConfig } from '@milkdown/crepe/feature/placeholder';
 import { linkTooltipConfig } from '@milkdown/kit/component/link-tooltip';
-import { editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
+import { serializerCtx, editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { listenerConfigCtx, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { typography, wrapSelection } from './typing';
@@ -172,7 +173,23 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
   const actionsId = useId();
   const keyboardFocus = useRef<HTMLTextAreaElement>(null);
   const editor = useRef<CrepeBuilder | null>(null);
-  const original = useRef<{ doc: EditorState['doc']; markdown: string }>(undefined);
+  const original = useRef<{ doc: EditorState['doc']; markdown: string; normalized?: string }>(undefined);
+  function editedMarkdown(markdown: string) {
+    const source = original.current;
+    const instance = editor.current;
+    if (!source || !instance || !source.markdown.includes(' \n')) return markdown;
+    // A remote author may be between words. The Markdown parser strips
+    // trailing spaces. Don't submit that normalization as our own edit when
+    // typing in a different paragraph.
+    source.normalized ??= instance.editor.action(ctx => ctx.get(serializerCtx)(source.doc));
+    if (source.normalized === source.markdown) return markdown;
+    const old = source.normalized.split('\n'), raw = source.markdown.split('\n'), changed = markdown.split('\n');
+    if (old.length === raw.length && changed.length === old.length) {
+      return changed.map((line, i) => line === old[i] && raw[i]!.endsWith(' ') && raw[i]!.trimEnd() === line
+        ? raw[i]! : line).join('\n');
+    }
+    return mergeText(source.normalized, markdown, source.markdown) ?? markdown;
+  }
   function currentMarkdown() {
     const instance = editor.current;
     const source = original.current;
@@ -181,7 +198,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
     // Avoid serializing a whole untouched note just to open a link or search.
     if (source && source.markdown === draft.current.markdown &&
         instance.editor.action(ctx => ctx.get(editorViewCtx).state.doc) === source.doc) return source.markdown;
-    return instance.getMarkdown();
+    return editedMarkdown(instance.getMarkdown());
   }
   const isDesktop = useRef(desktop);
   isDesktop.current = desktop;
@@ -390,7 +407,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
 
     const extracted = extractionHistory((child,create) => {
       if (!active) return;
-      onMarkdown.current({markdown:instance.getMarkdown()});
+      onMarkdown.current({markdown:editedMarkdown(instance.getMarkdown())});
       void pendingWrite.current.then(async saved => { if (saved) await onExtraction(child,create); })
         .catch(() => setCopyState(t("Nie udało się zmienić podnotatki.")));
     });
@@ -521,7 +538,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
       });
       listener.markdownUpdated((ctx, markdown) => {
         if (original.current?.doc === ctx.get(editorViewCtx).state.doc && original.current.markdown === draft.current.markdown) return;
-        if (active) onMarkdown.current({ markdown });
+        if (active) onMarkdown.current({ markdown: editedMarkdown(markdown) });
       });
     });
 
