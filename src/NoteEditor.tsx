@@ -31,7 +31,7 @@ import { typography, wrapSelection } from './typing';
 import { insertHrInputRule, wrapInOrderedListInputRule } from '@milkdown/kit/preset/commonmark';
 import { Selection, type EditorState } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import { Archive, CaseSensitive, ClipboardCopy, Database as DatabaseIcon, Ellipsis, FileCode, FileText, Image, Pin, PinOff, Share2, Trash2 } from 'lucide-react';
+import { Archive, CaseSensitive, ClipboardCopy, Database as DatabaseIcon, Ellipsis, FileCode, FileText, Globe, Image, Pin, PinOff, Share2, Trash2 } from 'lucide-react';
 import type { Attachment } from '../shared/attachments.mjs';
 import { noteAttachments } from './attachments';
 import { NoteAttachments, useEditorMedia } from './NoteAttachments';
@@ -111,6 +111,7 @@ type EditorProps = {
   onOpenNotes: (note: Note) => void;
   onArchive?: (note: Note) => void;
   onShareSync: () => Promise<boolean>;
+  onWebsite?: (saved: Note) => void;
   onDelete: (note: Note) => void;
   onPlaceNested: (notes: Note[], cut: boolean, afterId?: string) => Promise<Note>;
   onChangeNestedType: (note: Note) => Promise<void>;
@@ -156,7 +157,7 @@ function refreshAndroidFocus(view: EditorView, field: HTMLTextAreaElement, after
 
 export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMove, onChild, onAppend, onExtraction, titleRequest, positionKey, match, onMatch, notebookId, connection, note, databaseNote, pinned, onTogglePin, drawerOpen, desktop, onToggleSidebar, tabs,
   onEditingChange, onSaved, onRecovery, ancestors, childrenNotes, notebookNotes, onOpenNotes, onFollowNote,
-  onArchive, onShareSync, onDelete, onPlaceNested, onChangeNestedType, onDatabase, onDatabaseValue, onCreateEntry, onInsertEntry, onEntryTemplate, onBatch, onSourceConfig,
+  onArchive, onShareSync, onWebsite, onDelete, onPlaceNested, onChangeNestedType, onDatabase, onDatabaseValue, onCreateEntry, onInsertEntry, onEntryTemplate, onBatch, onSourceConfig,
   onSaveTemplate, onOpenLibrary, libraryLabel, inTemplateLibrary, onOpenTab, onFiles, ref }: EditorProps) {
   const root = useRef<HTMLDivElement>(null);
   const breadcrumbs = useRef<HTMLDivElement>(null);
@@ -826,6 +827,9 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
                 </div>}
                 {import.meta.env.MODE !== 'demo' && onArchive && <Button onClick={() => runNoteAction(() => setShareOpen(true))}>
                   <Share2 size={17}/>{t("Udostępnij...")}
+                </Button>}
+                {onWebsite && onArchive && !reading && <Button onClick={() => runNoteAction(() => void afterSave(onWebsite))}>
+                  <Globe size={17}/>{t("Publikacja w witrynie…")}
                 </Button>}
               </div>
               <div className="note-action-group">

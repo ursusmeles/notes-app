@@ -38,6 +38,7 @@ try {
   await editor.waitFor();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   assert.equal(await page.locator('.notebook-sync').count(), 0);
+  assert.equal(await page.locator('.note-actions-menu').getByText('Publish to website…').count(), 0);
   await editor.locator('.db-gallery-card img').first().waitFor();
   assert.equal(await editor.locator('.db-gallery-card').count(), 6);
   assert.equal(await editor.locator('.note-column .db-list').count(), 2);

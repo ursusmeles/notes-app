@@ -39,6 +39,11 @@ if (command) {
 } else {
   const notebooks = openNotebooks(directory, store);
   const root = resolve('dist');
+  // Publication must never turn a successful offline sync into a failed write.
+  function publish(task) {
+    try { task(); } catch (error) { console.error('Website publication failed:', error.name); }
+  }
+  setInterval(() => publish(() => notebooks.websites.publishDue()), 5000).unref();
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
     '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8',
     '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
@@ -58,6 +63,14 @@ if (command) {
     res.setHeader('Referrer-Policy', 'no-referrer');
     try {
       if (req.url === '/health' && req.method === 'GET') return reply(200, { service: 'notes-sync', version: 1 });
+      const website = /^\/api\/notes\/([A-Za-z0-9-]{1,128})\/website$/.exec(req.url);
+      const publicWebsite = /^\/api\/websites\/([a-f0-9]{32})$/.exec(req.url);
+      if (publicWebsite) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        if (req.method !== 'GET') return reply(405);
+        const feed = notebooks.websites.publicSite(publicWebsite[1]);
+        return feed ? reply(200, feed) : reply(404);
+      }
       const publicShare = /^\/api\/shares\/([A-Za-z0-9_-]{16})$/.exec(req.url);
       if (publicShare) {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -95,7 +108,7 @@ if (command) {
       const enrollPath = req.url === '/api/notebooks/device';
       const notebookPath = req.url === '/api/notebooks' || req.url === '/api/notebooks/current' || manageNotebook || importPath || enrollPath;
       const unsplashUrl = req.url?.startsWith('/api/unsplash/') ? new URL(req.url, 'http://localhost') : null;
-      if (syncPath || notebookPath || unsplashUrl || noteShare) {
+      if (syncPath || notebookPath || unsplashUrl || noteShare || website) {
         // The Android WebView is cross-origin. The desktop app uses the API on its own origin.
         if (req.headers.origin === 'https://localhost') {
           res.setHeader('Access-Control-Allow-Origin', 'https://localhost');
@@ -125,6 +138,12 @@ if (command) {
         }
         const notebook = notebooks.authorize(token);
         if (!notebook) return reply(401);
+        if (website) {
+          if (!['GET', 'POST'].includes(req.method)) return reply(405);
+          const action = req.method === 'POST' ? await jsonBody(req, 512 * 1024 + 1024) : undefined;
+          if (notebooks.authorize(token)?.id !== notebook.id) return reply(401);
+          return reply(200, notebooks.websites.manage(notebook, website[1], action));
+        }
         if (noteShare) {
           if (!['GET', 'POST'].includes(req.method)) return reply(405);
           const action = req.method === 'POST' ? await jsonBody(req, 2048) : undefined;
@@ -160,7 +179,11 @@ if (command) {
         if (req.method !== 'POST') return reply(405);
         const payload = await jsonBody(req, 16 * 1024 * 1024);
         if (notebooks.authorize(token)?.id !== notebook.id) return reply(401);
-        const result = notebooks.useStore(notebook, db => db.sync(payload, req.url !== '/api/sync', coverSync, delta));
+        const result = notebooks.useStore(notebook, db => {
+          const synced = db.sync(payload, req.url !== '/api/sync', coverSync, delta);
+          if (payload.changes.length) publish(() => notebooks.websites.synced(notebook, db));
+          return synced;
+        });
         return result ? reply(200, result) : reply(204);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return reply(405);

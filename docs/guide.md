@@ -156,6 +156,12 @@ Right-click an entry and choose **Duplicate** to copy it. Use Ctrl+click or **Vi
 
 Type a bracket or quotation mark around selected text to wrap it. Hold Alt while dragging selected text to copy it.
 
+## Publish website copy
+
+For a [connected website](websites.md), open a synced note without children or a database and choose **⋯ → Publish to website…**. Enter the site address, review the import and choose whether to publish automatically.
+
+Each page or language gets a row. Edit the text in the note and the metadata in its properties. Keep the order and types of the text blocks. With automatic publishing on, changes go public 30 seconds after the last synced edit. Open the same menu to check for errors, pause updates or publish now.
+
 ## Sync, share and export
 
 Open the notebook picker at the bottom of the sidebar. In **Notebooks**, choose **Join with a key** and enter the server’s HTTPS address and invitation key. See [server setup](self-hosting.md#set-up-access) to create a notebook or manage access.

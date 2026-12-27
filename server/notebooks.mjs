@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readNotebookArchive } from '../shared/notebookArchive.mjs';
 import { storeArchivedAttachments } from './attachments.mjs';
 import { noteShares } from './noteShares.mjs';
+import { websites } from './websites.mjs';
 import { openStore, RequestError } from './store.mjs';
 
 const digest = key => createHash('sha256').update(key).digest('hex');
@@ -106,6 +107,7 @@ export function openNotebooks(directory, legacy) {
   }
   return {
     shares: noteShares(db, seed, useStore, transaction),
+    websites: websites(db, useStore, transaction),
     authorize: token => access(token)?.notebook,
     describe,
     canCreate,

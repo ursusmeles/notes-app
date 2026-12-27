@@ -1,0 +1,113 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { readDatabaseData } from '../shared/databaseRows.mjs';
+import { validDatabase } from '../shared/notebookArchive.mjs';
+import { RequestError } from './store.mjs';
+import { availableParent, importWebsite, projectWebsite } from './websiteContent.mjs';
+
+const digest = value => createHash('sha256').update(value).digest('hex');
+const quietTime = 30_000;
+
+export function websites(db, useStore, transaction) {
+  // The binding lives outside editable note metadata. File moves, ordinary
+  // duplicates and imported archives must never enrol another page.
+  db.exec(`CREATE TABLE IF NOT EXISTS websites (
+    notebook_id TEXT NOT NULL REFERENCES notebooks(id), parent_id TEXT NOT NULL,
+    code TEXT NOT NULL UNIQUE, mapping TEXT NOT NULL, automatic INTEGER NOT NULL,
+    published TEXT, published_at INTEGER, candidate TEXT, ready_at INTEGER,
+    PRIMARY KEY (notebook_id, parent_id)
+  )`);
+  const find = db.prepare(`SELECT * FROM websites WHERE notebook_id=? AND (parent_id=? OR
+    EXISTS (SELECT 1 FROM json_each(mapping, '$.pages') WHERE json_extract(value, '$.noteId')=?))`);
+  const byCode = db.prepare('SELECT * FROM websites WHERE code=?');
+  const forBook = db.prepare('SELECT * FROM websites WHERE notebook_id=? AND automatic=1');
+  const due = db.prepare('SELECT * FROM websites WHERE ready_at<=?');
+  const insert = db.prepare('INSERT INTO websites(notebook_id,parent_id,code,mapping,automatic) VALUES(?,?,?,?,?)');
+  const remove = db.prepare('DELETE FROM websites WHERE code=?');
+  const update = db.prepare(`UPDATE websites SET automatic=?,published=?,published_at=?,candidate=?,ready_at=? WHERE code=?`);
+
+  function refresh(store, row, action) {
+    const mapping = JSON.parse(row.mapping);
+    const { pages, details, hidden } = projectWebsite(store, row.parent_id, mapping);
+    const issues = details.map(detail => detail.title);
+    const automatic = action?.action === 'automatic' ? action.enabled : !!row.automatic;
+    const publish = action?.action === 'publish';
+    if (publish && issues.length) throw new RequestError(422, 'Invalid website copy');
+    const now = Date.now();
+    const content = issues.length ? null : JSON.stringify(pages);
+    let { published, published_at: updatedAt } = row;
+    let candidate = null, readyAt = null;
+    if (content !== null && content !== published) {
+      if (automatic) {
+        candidate = digest(content);
+        readyAt = row.candidate === candidate ? row.ready_at : now + quietTime;
+      }
+      if (publish || (readyAt !== null && readyAt <= now)) {
+        published = content;
+        updatedAt = now;
+        candidate = readyAt = null;
+      }
+    }
+    if (candidate !== row.candidate || readyAt !== row.ready_at || automatic !== !!row.automatic || published !== row.published) {
+      update.run(Number(automatic), published, updatedAt, candidate, readyAt, row.code);
+    }
+    return {
+      feed: !hidden && published ? { version: 1, updatedAt, pages: JSON.parse(published) } : undefined,
+      status: { connected: true, code: row.code, parentId: row.parent_id, name: mapping.name, origin: mapping.origin,
+        automatic, updatedAt, pending: !!issues.length || content !== published, issues, details,
+        pages: mapping.pages.map(({ id, path, title, language }) => ({ id, path, title, language })) },
+    };
+  }
+
+  function connect(book, store, id, action) {
+    if (typeof action.automatic !== 'boolean') throw new RequestError(400, 'Invalid mode');
+    const parent = store.note(id);
+    if (!parent || parent.archivedAt !== null) throw new RequestError(404, 'Note is unavailable');
+    let valid = false;
+    try { valid = !parent.databaseData || validDatabase(parent.databaseData); } catch { /* reject invalid metadata */ }
+    if (!valid || readDatabaseData(parent).config || !availableParent(store, parent) || store.children(id).length) {
+      throw new RequestError(409, 'Choose a note without a database or children');
+    }
+    const { root, rows, mapping } = importWebsite(parent, action.manifest, action.language);
+    const code = randomBytes(16).toString('hex');
+    insert.run(book.id, id, code, JSON.stringify(mapping), Number(action.automatic));
+    const changes = [{ id, base: digest(JSON.stringify(parent)), note: root },
+      ...rows.map(note => ({ id: note.id, base: null, note }))];
+    store.sync({ ...store.info(), changes }, true, true, true);
+    return refresh(store, byCode.get(code), action.automatic ? { action: 'publish' } : undefined).status;
+  }
+
+  function observe(row) {
+    return useStore({ id: row.notebook_id }, store => refresh(store, row));
+  }
+
+  return {
+    manage(book, id, action) {
+      return transaction(() => {
+        const row = find.get(book.id, id, id);
+        if (!row && action === undefined) return { connected: false };
+        if (!row && action?.action === 'connect') return useStore(book, store => connect(book, store, id, action));
+        if (!row || (action !== undefined && action?.code !== row.code)) throw new RequestError(409, 'Connection changed');
+        if (action?.action === 'disconnect') {
+          remove.run(row.code);
+          return { connected: false };
+        }
+        if (action !== undefined && action.action !== 'publish' &&
+            !(action.action === 'automatic' && typeof action.enabled === 'boolean')) {
+          throw new RequestError(400, 'Invalid website action');
+        }
+        return useStore(book, store => refresh(store, row, action).status);
+      });
+    },
+    // Re-read committed rows, never publish an incoming delta or a conflict copy.
+    synced(book, store) {
+      for (const row of forBook.all(book.id)) refresh(store, row);
+    },
+    publishDue() {
+      for (const row of due.all(Date.now())) observe(row);
+    },
+    publicSite(code) {
+      const row = byCode.get(code);
+      return row && observe(row).feed;
+    },
+  };
+}

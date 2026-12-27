@@ -39,7 +39,8 @@ test('a demo hostname on the same listener only serves its own static files', as
   }
   assert.deepEqual(await read('/', 'notes.example.org'), [200, 'dist']);
   assert.deepEqual(await read('/', 'DEMO.example.org:443'), [200, 'dist-demo']);
-  for (const path of ['/health', '/api/sync', '/api/notebooks', '/api/android-update', '/s/1234567890123456', '/assets/../index.html']) {
+  for (const path of ['/health', '/api/sync', '/api/notebooks', '/api/android-update', '/api/notes/site/website',
+    '/api/websites/0123456789abcdef0123456789abcdef', '/s/1234567890123456', '/assets/../index.html']) {
     assert.deepEqual(await read(path), [404, '']);
   }
 });

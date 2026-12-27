@@ -19,7 +19,7 @@ import { dateFormatter, t } from './language';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Archive, ArchiveRestore, ArrowUpRight, BookOpen, ChevronsUpDown, Pin, PinOff, RefreshCw, SquarePlus, Trash2, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArchiveView } from './ArchiveView';
 import { noteAttachments } from './attachments';
 import type { SharedCapture } from './captureModel';
@@ -51,6 +51,7 @@ import { DeleteNoteDialog } from './DeleteNoteDialog';
 import './desktop.css';
 import './workspace.css';
 
+const WebsiteDialog = lazy(() => import('./WebsiteDialog'));
 let editorModule: Promise<typeof import('./NoteEditor')> | undefined;
 function loadEditor() {
   return editorModule ??= import('./NoteEditor').catch(error => {
@@ -142,6 +143,7 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
   const [drawerOpen, setDrawerOpen] = desktop ? desktopSidebar : mobileDrawer;
   const [drawerReady, setDrawerReady] = useState(false);
   const [desktopEditingId, setDesktopEditingId] = useState<string>();
+  const [websiteId, setWebsiteId] = useState<string>();
   const [context, setContext] = useState<NoteMenuTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Note | null>(null);
   const [busy, setBusy] = useState(false);
@@ -174,7 +176,8 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
   const activeNote = typeof selection === 'string' ? null : selection;
   const editing = useRef<string | null>(null);
   const editingNote = desktop ? !!activeNote && desktopEditingId === activeNote.id : !drawerOpen;
-  editing.current = editingNote ? activeNote?.id ?? null : null;
+  // The saved editor is inert behind the website dialog. Let sync replace it with the imported database.
+  editing.current = editingNote && !websiteId ? activeNote?.id ?? null : null;
   const selected = useRef(activeNote?.id);
   selected.current = activeNote?.id;
   const { regularNotes, templates, templateIds } = useMemo(() => templateLibrary(notes ?? emptyNotes), [notes]);
@@ -1150,6 +1153,10 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
           }}
           onEditingChange={focused => setDesktopEditingId(focused ? activeNote.id : undefined)} onSaved={updateList} ref={editor}
           onArchive={editorLibrary ? undefined : archive} onDelete={requestDelete} onShareSync={runSync}
+          onWebsite={config && !demo && import.meta.env.MODE !== 'demo' ? saved => {
+            updateList(saved);
+            setWebsiteId(saved.id);
+          } : undefined}
           databaseNote={notesById.get(activeNote.id) ?? activeNote}
           pinned={pinnedIds.includes(activeNote.id)} onTogglePin={() => togglePin(activeNote.id)}
           ancestors={breadcrumbs}
@@ -1261,6 +1268,12 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
       {pickerOpen && drawerReady && (demo ? <demo.Options close={() => setPickerOpen(false)} /> : <NotebookPicker notebooks={registry.notebooks} activeId={registry.activeId}
         server={preferredConnection(registry)?.server} recoverable={recoverableNotebooks(registry)}
         syncStatus={syncMessage} syncError={syncError && !syncing} onClose={() => setPickerOpen(false)} />)}
+      {websiteId && config && <Suspense fallback={null}><WebsiteDialog key={websiteId} id={websiteId} connection={config}
+        onClose={() => setWebsiteId(undefined)} onSync={async () => {
+          // A sync already in flight may predate the final local edit or the new server-side rows.
+          await running.current;
+          return runSync();
+        }} /></Suspense>}
       {templatePicker && <TemplatePicker {...templateActions} onClose={() => setTemplatePicker(undefined)} onUse={template => {
         setTemplatePicker(undefined);
         createNote(templatePicker.parentId, templatePicker.values, template);
