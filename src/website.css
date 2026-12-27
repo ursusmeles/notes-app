@@ -16,6 +16,17 @@
   justify-content: space-between;
   flex-wrap: wrap;
 }
+.website-kind {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  border-radius: var(--radius-lg);
+  padding: var(--space-1);
+  background: var(--background);
+}
+.website-kind .db-tab { max-width: none; }
+.website-counts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-variant-numeric: tabular-nums; }
+.website-posting { display: grid; gap: var(--space-2); }
 .website-name {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -36,7 +47,7 @@
   overflow: auto;
 }
 .website-pages li + li { border-top: 1px solid var(--border); }
-.website-pages a {
+.website-pages :is(a, .website-post) {
   display: flex;
   gap: var(--space-2);
   align-items: center;

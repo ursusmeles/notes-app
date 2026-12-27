@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Keyboard } from '@capacitor/keyboard';
 import { useContext, useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { EntryHost } from './EntryActions';
-import { encodeDatabaseData, entryValues, type Database, type Row, type Values, type View } from './databaseModel';
+import { draftValues, encodeDatabaseData, entryValues, type Database, type Row, type Values, type View } from './databaseModel';
 import { t } from './language';
 import type { Note } from './noteModel';
 
@@ -25,7 +25,7 @@ function initialValues(config: Database, view: View, placement: Values) {
     } else continue;
     if (view.filterJoin === 'any') break;
   }
-  return { ...values, ...placement };
+  return draftValues({ ...values, ...placement });
 }
 
 function QuickTitle({ save, cancel }: { save: (title: string) => Promise<void>; cancel: () => void }) {

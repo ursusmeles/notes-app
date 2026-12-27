@@ -2,6 +2,12 @@ export type WebsiteManifest = {
   version: 1;
   name: string;
   origin: string;
+  blog?: {
+    languages: string[];
+    covers: { id: string; label: string }[];
+    directAnchors?: string[];
+    posts: { slug: string; language: string; title: string; intro: string; date: string; cover: string; markdown: string }[];
+  };
   pages: {
     id: string;
     path: string;

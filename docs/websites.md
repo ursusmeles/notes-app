@@ -57,3 +57,30 @@ Read this URL from the website server, edge function or build. Check the version
 Anyone with the URL can read the published snapshot. No notebook credentials belong in the site. Extra rows, private columns, the parent note, nested notes and attachments are excluded. The initial mapping stays fixed. Adding a page in the database alone will not publish it.
 
 Automatic updates wait for 30 seconds of stable, synced copy. **Publish now** skips this delay. If a length check or the block structure fails, the previous version remains available. Moving an imported page out of its database, archiving it or removing it hides the feed. A paused connection keeps the published version. Disconnecting revokes the URL and leaves the database in Notes. To import again after disconnecting, start with a new note. Copies already cached by the website can persist until its cache expires.
+
+## Blog posts
+
+To publish articles independently of fixed pages, add a `blog` object to the site manifest. The existing `pages` array supplies the language paths.
+
+```json
+{
+  "languages": ["en", "pl"],
+  "covers": [{ "id": "desk", "label": "Desk" }],
+  "posts": [{
+    "slug": "open-day",
+    "language": "en",
+    "title": "Open day",
+    "intro": "Visit our studio this Saturday.",
+    "date": "2026-12-05",
+    "cover": "desk",
+    "markdown": "Doors open at ten.\n\n## Getting here\n\nTake the tram to the market."
+  }]
+}
+```
+
+Open an empty synced note. Choose **⋯ → Publish to website…**, preview the site and select **Blog**. The new database has its own public feed URL. Connect it to the site's article template. The feed contains `version`, `updatedAt` and a `posts` array in the format above. An empty array means no posts should appear. Keep drafts and unpublished samples out of fallback HTML too.
+
+- Start with an empty `posts` array or import up to 100 published articles. Only checked, direct entries can appear. Unchecking or archiving a post removes it from the feed on sync, even when automatic updates are paused.
+- Use one row per language. The first language is the default. Each language needs unique slugs of up to 80 lowercase letters, digits and hyphens. Links use the first matching page path and `#post-slug`. To preserve existing fragments like `#open-day`, set `"directAnchors": ["open-day"]` in the blog object.
+- An empty slug or date uses the first published title and the UTC publication day. These defaults stay fixed while the article is published. Set the date explicitly for sorting. It does not schedule publication. An empty intro uses an excerpt.
+- Use a plain title (180 characters), intro (600) and Markdown body (40,000). Render paragraphs, H2 and H3 headings, lists and quotes with escaped text. Keep images in the site and map cover IDs to approved illustrations. An empty cover uses the site's default. Internal links, embedded content and raw HTML are unsupported.

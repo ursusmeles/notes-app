@@ -1,4 +1,4 @@
-import { encodeDatabaseData, readDatabaseData, type Property, type Values } from './databaseModel';
+import { draftValues, encodeDatabaseData, readDatabaseData, type Property, type Values } from './databaseModel';
 import { branchIds, compareNotes, type Note } from './noteModel';
 
 export function isTemplate(note: Note) {
@@ -22,7 +22,7 @@ export function entryFields(note: Note, parent?: Note) {
 export function templateData(source: Note | undefined, fields: Property[], values: Values, template: boolean) {
   const { config, values: stored, files } = source ? readDatabaseData(source) : {};
   return encodeDatabaseData({
-    config, values: stored || Object.keys(values).length ? { ...values, ...stored } : undefined,
+    config, values: stored || Object.keys(values).length ? draftValues({ ...values, ...stored }) : undefined,
     fields: fields.length ? fields : undefined, files, template: template || undefined,
   });
 }

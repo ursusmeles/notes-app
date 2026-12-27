@@ -2,6 +2,7 @@ import { folderState, type Entry, type Folder } from './folderAccess';
 import { hydrate, listNotes, saveFolderEdit } from './notes';
 import { basename, lower, safe, scanTree, type MarkdownTree } from './markdownTree';
 import type { Notebook } from './notebooks';
+import { asDraft } from './databaseModel';
 import type { Note } from './noteModel';
 import { fieldsMatch, fieldsOf, formatMarkdown, mergeFields, parseMarkdown, type Field, type Frontmatter } from './markdownProperties';
 import { assetWriter, publishMetadata, removeManifest, type Metadata } from './portableFolder';
@@ -231,7 +232,7 @@ export async function syncFolder(root: Folder, notebook: Notebook, full = false)
         id, title: file.title ?? basename(path).slice(0, -3), markdown: file.markdown, font: 'sans', icon: null,
         parentId, archivedAt: null, position: --position, updatedAt: Date.now(),
       };
-      const entry = mergeFields(draft, parentId ? notes.get(parentId) : undefined, file.properties).note;
+      const entry = asDraft(mergeFields(draft, parentId ? notes.get(parentId) : undefined, file.properties).note, false);
       const note = existing ?? await saveFolderEdit(notebook.id, undefined, entry);
       report.changed = true;
       if (note.markdown !== file.markdown || current.has(id) || note.databaseData !== entry.databaseData) throw new Error('Changed during import');

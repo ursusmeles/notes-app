@@ -147,6 +147,19 @@ export function toggleDatabase(config?: Database): Database {
   return config ? { ...config, enabled: !config.enabled } : { enabled: true, properties: [], views: [makeView('table', t("Tabela"))] };
 }
 
+// A duplicated post, template or filtered view cannot opt a new article into publication.
+export function draftValues(values: Values, resetSlug = true) {
+  if (!Object.hasOwn(values, 'blog-published') && !Object.hasOwn(values, 'blog-slug')) return values;
+  return { ...values, 'blog-published': false, ...(resetSlug && { 'blog-slug': null }) };
+}
+
+export function asDraft(note: Note, resetSlug = true) {
+  if (!note.databaseData?.includes('"blog-')) return note;
+  const data = readDatabaseData(note);
+  if (!data.values) return note;
+  return { ...note, databaseData: encodeDatabaseData({ ...data, values: draftValues(data.values, resetSlug) }) };
+}
+
 export function entryValues(config: Database, group?: { property: string; value: string | null }) {
   const values: Values = {};
   for (const property of config.properties) {

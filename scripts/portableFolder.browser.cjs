@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 
-module.exports = async ({browser,pageFor,note}) => {
+module.exports = async ({browser,pageFor,note,waitForStorage}) => {
   const page = await pageFor(browser,[note(1)]);
   await page.locator('.ProseMirror').waitFor();
   const result = await page.evaluate(async () => {
@@ -115,7 +115,7 @@ module.exports = async ({browser,pageFor,note}) => {
   await page.getByRole('button',{name:'Folder Markdown',exact:true}).click();
   await page.locator('input[value="Sample"]').waitFor();
   await open.click();
-  await page.waitForFunction(async () => (await import('/src/notebooks.ts')).readRegistry().activeId?.startsWith('local-'));
+  await waitForStorage(page, async () => (await import('/src/notebooks.ts')).readRegistry().activeId?.startsWith('local-'));
   const restored = await page.evaluate(async () => {
     const {activeId} = (await import('/src/notebooks.ts')).readRegistry();
     const notes = await (await import('/src/notes.ts')).listNotes(activeId);

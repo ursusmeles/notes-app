@@ -1,6 +1,6 @@
 import { appendBlocks } from './appendBlocks';
 import { fileReference, withInlineAttachments, markdownWithFiles } from './mediaFiles';
-import { readDatabaseData, encodeDatabaseData, setCellValue, type Property, type Value } from './databaseModel';
+import { asDraft, readDatabaseData, encodeDatabaseData, setCellValue, type Property, type Value } from './databaseModel';
 import { cacheText } from './searchCache';
 import { dailyId, legacyJournal } from './dailyModel';
 import * as browser from './browserStore';
@@ -297,7 +297,7 @@ export async function saveFolderEdit(notebook: string, before: Note | undefined,
       saved = { ...saved, parentId: parent, position: last + 1 };
     }
     updates.push(saved);
-    if (conflict && current) updates.push({ ...current, id: crypto.randomUUID(), parentId: propertiesChanged ? current.parentId : null,
+    if (conflict && current) updates.push({ ...asDraft(current), id: crypto.randomUUID(), parentId: propertiesChanged ? current.parentId : null,
       archivedAt: null, updatedAt, title: current.title + t(" (kopia odzyskana)") });
     await saveRecords(notebook, updates);
     void cacheText(notebook, [], updates.map(n => n.id));
@@ -365,7 +365,7 @@ export async function placeNestedNote(notebookId: string, parentId: string, afte
       const ids = new Map(source.map(note => [note.id, crypto.randomUUID()]));
       const now = Date.now();
       copies = source.map(note => ({
-        ...note, id: ids.get(note.id)!, parentId: note === root ? parentId : ids.get(note.parentId!)!,
+        ...asDraft(note), id: ids.get(note.id)!, parentId: note === root ? parentId : ids.get(note.parentId!)!,
         markdown: note.markdown
           .replace(/notes:\/\/note\/([\w-]+)/g, (link, id: string) => ids.has(id) ? `notes://note/${ids.get(id)}` : link)
           .replace(/(^> ```notes-child-list\r?\n> )([^\r\n]*)/gm,
@@ -561,7 +561,7 @@ export async function changeEntries(notebook: string, database: string, ids: str
       let next: Note;
       switch (change.kind) {
         case 'value': next = setCellValue(entry, change.property, change.value); break;
-        case 'duplicate': next = { ...entry, id: crypto.randomUUID(), position: ++position,
+        case 'duplicate': next = { ...asDraft(entry), id: crypto.randomUUID(), position: ++position,
           title: t("{0} (kopia)",entry.title.trim() || t("Bez tytułu")) }; break;
         case 'archive': next = { ...entry, archivedAt: now }; break;
         case 'move': next = { ...entry, parentId, position: ++position }; break;

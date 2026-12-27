@@ -9,6 +9,7 @@
 - Type `->` for →, `!=` for ≠ or `(tm)` for ™. Press Backspace straight away to undo a [shortcut](docs/guide.md).
 - Notes asks the browser to turn off spelling underlines and autocorrect.
 - Web users can [import and publish website copy](docs/websites.md) from a database in a synced notebook.
+- [Blog databases](docs/guide.md#add-a-blog-post) let you write a new post and publish each language separately with a checkbox.
 
 ## 1.6.7 · 20 December 2026 · Web and Android
 

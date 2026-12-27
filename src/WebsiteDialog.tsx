@@ -13,12 +13,37 @@ function message(error: unknown) {
   return error instanceof Error && error.name === 'Error' ? error.message : t("Połączenie z serwerem notesów jest niedostępne.");
 }
 
-function guidance(issue?: WebsiteIssue) {
-  if (issue?.reason === 'unavailable') return t("Przywróć brakujące strony do bazy danych.");
-  if (issue?.reason === 'field' && issue.label) return issue.max
-    ? t("Sprawdź pole „{0}” · maks. {1} znaków.", issue.label, issue.max) : t("Sprawdź pole „{0}”.", issue.label);
+function guidance(issue: WebsiteIssue | undefined, blog: boolean) {
+  if (issue?.reason === 'duplicate') return t("Użyj unikalnego slugu dla każdego wpisu w tym samym języku.");
+  if (issue?.reason === 'article') return t("Sprawdź treść wpisu. Użyj zwykłych akapitów, nagłówków H2 lub H3, list i cytatów.");
+  if (issue?.reason === 'limit') return t("Zaznacz do publikacji maksymalnie 100 wpisów.");
+  if (issue?.reason === 'unavailable') return blog ? t("Przywróć bazę wpisów.") : t("Przywróć brakujące strony do bazy danych.");
+  if (issue?.reason === 'field' && issue.label) {
+    const label = blog && issue.label === 'title' ? t("Tytuł") : issue.label;
+    return issue.max ? t("Sprawdź pole „{0}” · maks. {1} znaków.", label, issue.max) : t("Sprawdź pole „{0}”.", label);
+  }
   if (issue?.reason === 'length' && issue.max && issue.index) return t("Blok {0} · maks. {1} znaków.", issue.index, issue.max);
-  return t("Zachowaj kolejność nagłówków i akapitów. Użyj zwykłego tekstu.");
+  return blog ? t("Sprawdź tytuł, treść i właściwości wpisu.") : t("Zachowaj kolejność nagłówków i akapitów. Użyj zwykłego tekstu.");
+}
+
+function PublicationIssues({ site }: { site: Extract<Website, { connected: true }> }) {
+  const hint = (index: number) => guidance(site.details?.[index], site.kind === 'blog');
+  return <>
+    <p className="db-error">{t("Wstrzymano publikację · {0}", site.issues[0] || t("Bez tytułu"))}<br/>{hint(0)}</p>
+    {site.issues.length > 1 && <details className="website-fields">
+      <summary>{t("Pozostałe błędy · {0}", site.issues.length - 1)}</summary>
+      {site.issues.slice(1).map((title, index) => <p key={index}>{title || t("Bez tytułu")} · {hint(index + 1)}</p>)}
+    </details>}
+  </>;
+}
+
+function PostingHelp({ automatic }: { automatic: boolean }) {
+  return <div className="website-posting">
+    <p>{t("„Nowa” dodaje szkic. Wpisz tytuł i treść. Język możesz ustawić dla każdego wpisu.")} {automatic
+      ? t("Zaznacz „Publikuj”, by wpis i kolejne zmiany trafiły na stronę po synchronizacji.")
+      : t("Zaznacz „Publikuj” w wybranych wierszach, a następnie wybierz „Publikuj teraz”.")}</p>
+    <p>{t("Wstęp, data i slug są opcjonalne. Podnotatki i dodatkowe pola pozostają prywatne.")}</p>
+  </div>;
 }
 
 export default function WebsiteDialog({ id, connection, onSync, onClose }: {
@@ -26,6 +51,7 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
 }) {
   const [site, setSite] = useState<Website>();
   const [manifest, setManifest] = useState<WebsiteManifest>();
+  const [blogSelected, setBlogSelected] = useState(false);
   const [address, setAddress] = useState('');
   const [automatic, setAutomatic] = useState(true);
   const [confirm, setConfirm] = useState('');
@@ -66,6 +92,11 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
   const loading = useRef<AbortController | null>(null);
   useEffect(() => () => loading.current?.abort(), []);
 
+  function chooseBlog(selected: boolean) {
+    setBlogSelected(selected);
+    setError('');
+  }
+
   async function preview(source: string | File) {
     if (busy) return;
     setError('');
@@ -73,6 +104,7 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
     loading.current = new AbortController();
     try {
       setManifest(await loadWebsite(source, loading.current.signal));
+      setBlogSelected(false);
     } catch {
       setError(typeof source === 'string' ? t("Nie udało się odczytać notes-site.json. Sprawdź adres lub wybierz plik.")
         : t("Nieprawidłowy plik notes-site.json."));
@@ -85,17 +117,18 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
     setError('');
     setConfirm('');
     setCopied(false);
+    const connecting = action.action === 'connect' || action.action === 'connectBlog';
     const controller = new AbortController();
     loading.current = controller;
     try {
       // Pausing and revoking a feed should also work when local edits cannot sync.
-      if ((action.action === 'connect' || action.action === 'publish' || action.action === 'automatic' && action.enabled) &&
+      if ((connecting || action.action === 'publish' || action.action === 'automatic' && action.enabled) &&
           !await onSync()) throw new Error(t("Zsynchronizuj notatkę i spróbuj ponownie."));
       const next = await manageWebsite(connection, id, action, controller.signal);
       setSite(next);
       setLoadError('');
       setManifest(undefined);
-      if (action.action === 'connect' && !await onSync()) setError(t("Połączono. Zsynchronizuj notes, aby pobrać strony."));
+      if (connecting && !await onSync()) setError(t("Połączono. Zsynchronizuj notes, aby pobrać zawartość."));
       if (action.action === 'disconnect') onClose();
     } catch (reason) {
       setError(message(reason));
@@ -103,6 +136,10 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
   }
 
   const source = site?.connected ? site : manifest;
+  const connectedBlog = site?.connected && site.kind === 'blog' ? site : undefined;
+  const importBlog = blogSelected ? manifest?.blog : undefined;
+  const blog = !!(connectedBlog || importBlog);
+  const items = importBlog?.posts ?? source?.pages ?? [];
   const properties = [...new Set(manifest?.pages.flatMap(page => page.fields.map(field => field.label)))];
   const link = site?.connected ? server + '/api/websites/' + site.code : '';
   const published = site?.connected && site.updatedAt ? dateFormatter({ dateStyle: 'medium', timeStyle: 'short' }).format(site.updatedAt) : null;
@@ -134,28 +171,48 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
             <FileJson size={15}/>{t("Wybierz plik")}
           </Button>
           <Button className="primary-button" type="submit" disabled={busy || !address.trim()}>
-            {busy ? t("Wczytywanie…") : t("Pobierz strony")}
+            {busy ? t("Wczytywanie…") : t("Podgląd")}
           </Button>
         </div>
       </form>}
       {source && <>
         <div className="website-name">
           <Globe size={17} aria-hidden="true"/><strong>{source.name}</strong>
-          <small>{t("Strony · {0}", source.pages.length)}</small>
+          <small>{connectedBlog ? t("Blog") : importBlog ? t("Wpisy · {0}", items.length) : t("Strony · {0}", items.length)}</small>
           <span>{new URL(source.origin).host}</span>
         </div>
-        <ul className="website-pages" aria-label={t("Strony w witrynie")}>
-          {source.pages.map(page => <li key={page.id}>
+        {manifest?.blog && <div className="website-kind" role="group" aria-label={t("Treść witryny")}>
+          <Button className="db-tab" disabled={busy} aria-pressed={!blog} onClick={() => chooseBlog(false)}>{t("Strony")}</Button>
+          <Button className="db-tab" disabled={busy} aria-pressed={blog} onClick={() => chooseBlog(true)}>{t("Blog")}</Button>
+        </div>}
+        {connectedBlog && <p className="website-counts">
+          <span>{t("Opublikowane · {0}", connectedBlog.pages.length)}</span>
+          <span>{t("Zaznaczone · {0}", connectedBlog.checked)}</span>
+          <span>{t("Szkice · {0}", connectedBlog.drafts)}</span>
+        </p>}
+        {!!items.length && <ul className="website-pages" aria-label={blog ? t("Wpisy na blogu") : t("Strony w witrynie")}>
+          {items.map(page => 'path' in page ? <li key={page.id}>
             <a href={source.origin + page.path} rel="noreferrer" target="_blank">
-              <span>{page.title}</span><small>{page.path}</small><ArrowUpRight size={14} aria-hidden="true"/>
+              <span>{page.title}</span><small>{blog ? page.language.toUpperCase() : page.path}</small><ArrowUpRight size={14} aria-hidden="true"/>
             </a>
+          </li> : <li key={page.language + '/' + page.slug} className="website-post">
+            <span>{page.title}</span><small>{page.language.toUpperCase()}</small>
           </li>)}
-        </ul>
-        {properties.length > 0 && <details className="website-fields">
+        </ul>}
+        {importBlog && <>
+          <p>{importBlog.posts.length ? t("Powstanie osobna baza wpisów. Zaimportowane wpisy będą miały zaznaczoną opcję „Publikuj”.")
+            : t("W tej notatce powstanie pusta baza wpisów.")}</p>
+          <PostingHelp automatic={automatic}/>
+        </>}
+        {connectedBlog && <details className="website-fields">
+          <summary>{t("Jak dodać wpis")}</summary>
+          <PostingHelp automatic={connectedBlog.automatic}/>
+        </details>}
+        {!blog && properties.length > 0 && <details className="website-fields">
           <summary>{t("Edytowalne właściwości · {0}", properties.length)}</summary>
           <p>{properties.join(' · ')}</p>
         </details>}
-        {manifest && <p>{t("W tej notatce powstanie baza danych. Do witryny trafią tylko tekst i wybrane właściwości zaimportowanych wierszy. Ta i inne notatki pozostaną poza publikacją.")}</p>}
+        {manifest && !blog && <p>{t("W tej notatce powstanie baza danych. Do witryny trafią tylko tekst i wybrane właściwości zaimportowanych wierszy. Ta i inne notatki pozostaną poza publikacją.")}</p>}
         <label className="website-auto">
           {t("Publikuj automatycznie")}
           <input type="checkbox" role="switch" disabled={busy} checked={site?.connected ? site.automatic : automatic}
@@ -165,7 +222,7 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
         </label>
         {site?.connected && <>
           <div className="website-status" role="status">
-            {site.issues.length ? <p className="db-error">{t("Wstrzymano publikację · {0}", site.issues.join(', '))}<br/>{guidance(site.details?.[0])}</p>
+            {site.issues.length ? <PublicationIssues site={site}/>
               : site.pending && <p>{site.automatic ? t("Publikacja około 30 s po ostatniej zmianie.") : t("Zmiany czekają na publikację.")}</p>}
             {published && <p>{t("Ostatnia publikacja · {0}", published)}</p>}
           </div>
@@ -177,7 +234,7 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
               {copied ? <Check size={16}/> : <Copy size={16}/>}
             </Button>
           </div>
-          <p>{t("Podłącz ten adres w witrynie. Edytuj tekst i właściwości stron bez zmiany układu bloków.")}</p>
+          <p>{blog ? t("Podłącz ten adres jako źródło wpisów na blogu.") : t("Podłącz ten adres w witrynie. Edytuj tekst i właściwości stron bez zmiany układu bloków.")}</p>
         </>}
         {site?.connected && confirm === site.code ? <>
           <p role="alert">{t("Publiczny adres przestanie działać. Notatki zostaną w bazie.")}</p>
@@ -190,7 +247,7 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
           <Button className="primary-button" disabled={busy || !!site.issues.length} onClick={() => void change({ action: 'publish', code: site.code })}>{t("Publikuj teraz")}</Button>
         </div> : manifest && <div className="website-actions">
           <Button className="db-action" disabled={busy} onClick={() => { setManifest(undefined); setError(''); }}>{t("Wstecz")}</Button>
-          <Button className="primary-button" disabled={busy} onClick={() => void change({ action: 'connect', manifest, automatic })}>
+          <Button className="primary-button" disabled={busy} onClick={() => void change({ action: importBlog ? 'connectBlog' : 'connect', manifest, automatic })}>
             {automatic ? t("Połącz i opublikuj") : t("Połącz witrynę")}
           </Button>
         </div>}

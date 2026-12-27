@@ -1,16 +1,76 @@
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 
-const manifest = { version: 1, name: 'Example Studio', origin: 'https://studio.example', pages: [{
+const site = { version: 1, name: 'Example Studio', origin: 'https://studio.example', pages: [{
   id: 'home', title: 'Home', path: '/en/', language: 'en',
   fields: [{ key: 'seoTitle', label: 'SEO title', value: 'Our work', max: 60 }],
   blocks: [{ key: 'welcome', type: 'h1', text: 'Welcome', max: 80 }],
 }] };
 
+const firstPost = { slug: 'studio', language: 'en', title: 'The studio', intro: 'A tour', date: '2026-03-01',
+  cover: 'desk', markdown: 'Take a look.' };
+
+async function checkBlog({ page, dialog, primary, phone, action, open, initial, api, shot, language }) {
+  const anchors = dialog.locator('.website-pages a');
+  const code = (await dialog.locator('.website-feed input').inputValue()).split('/').at(-1);
+  const close = async () => {
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state: 'detached'});
+  };
+  const status = async () => {
+    await open(true);
+    await action.click();
+    await dialog.locator('.website-counts').waitFor();
+  };
+  assert.equal(await anchors.count(), phone ? 0 : 1);
+  if (!phone) {
+    assert.equal(JSON.parse(initial.find(row => row.parentId === '1').databaseData).values['blog-published'], true);
+    assert.equal(await anchors.getAttribute('href'), site.origin + '/en/#post-studio');
+  } else assert.equal(initial.length, 1);
+  await close();
+
+  await page.locator('.database-view .new-note-split > button').first().click();
+  const publish = page.locator('.db-entry-properties input[type=checkbox]');
+  await publish.waitFor();
+  assert.equal(await publish.isChecked(), false);
+  await page.locator('.note-title').fill('Open day');
+  await status();
+  assert.match(await dialog.locator('.website-counts').innerText(), /(?:Drafts|Szkice) · 1/);
+  assert.equal(await anchors.filter({hasText: 'Open day'}).count(), 0);
+  assert.ok(!api.publicSite(code)?.posts.some(post => post.title === 'Open day'));
+  await close();
+  await publish.check();
+  await page.locator('.db-entry-properties input[type=checkbox]:checked:enabled').waitFor();
+  await status();
+  assert.match(await dialog.locator('.website-status .db-error').innerText(), /Open day[\s\S]*H2/);
+  assert.ok(await primary.isDisabled());
+  assert.equal(await anchors.filter({hasText: 'Open day'}).count(), 0);
+  await close();
+  await page.locator('.ProseMirror').click();
+  await page.keyboard.insertText('Drop in any time.');
+  await status();
+  assert.match(await dialog.locator('.website-counts').innerText(), /(?:Drafts|Szkice) · 0/);
+  assert.equal(await anchors.filter({hasText: 'Open day'}).count(), 0);
+  await primary.click();
+  const live = anchors.filter({hasText: 'Open day'});
+  await live.waitFor();
+  assert.equal(await live.getAttribute('href'), site.origin + '/en/#post-open-day');
+  assert.equal(api.publicSite(code).posts.find(post => post.title === 'Open day').markdown, 'Drop in any time.');
+  await shot(page, 'blog-connected-' + language);
+  await close();
+  await publish.uncheck();
+  await page.locator('.db-entry-properties input[type=checkbox]:not(:checked):enabled').waitFor();
+  await status();
+  assert.equal(await live.count(), 0);
+  assert.ok(!api.publicSite(code).posts.some(post => post.title === 'Open day'));
+}
+
 module.exports = async function website({ browser, pageFor, note, read, shot }) {
   const { openStore } = await import('../server/store.mjs');
   const { websites } = await import('../server/websites.mjs');
-  for (const phone of [false, true]) {
+  for (const phone of [false, true]) for (const blog of [false, true]) {
+    const manifest = blog ? { ...site, blog: { languages: ['en', 'pl'], covers: [{ id: 'desk', label: 'Desk' }],
+      directAnchors: [], posts: phone ? [] : [firstPost] } } : site;
     const page = await pageFor(browser, [note(1, 'Studio', 'Private text')], phone);
     const store = openStore(':memory:', 'test');
     const db = new DatabaseSync(':memory:');
@@ -35,7 +95,9 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
       await page.route('**/api/sync*', route => {
         const req = route.request();
         if (req.method() === 'GET') return route.fulfill({ json: { databaseProtocol: 2, coverProtocol: 1, deltaProtocol: 1 } });
-        const result = store.sync(req.postDataJSON(), true, true, true);
+        const body = req.postDataJSON();
+        const result = store.sync(body, true, true, true);
+        if (body.changes.length) api.synced(book, store);
         return result ? route.fulfill({json: result}) : route.fulfill({status: 204});
       });
       await page.route('**/api/notes/*/website', route => {
@@ -110,7 +172,15 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
       await dialog.getByText('SEO title').waitFor();
       assert.equal(requests.filter(Boolean).length, 0);
       if (phone) await automatic.click();
-      await shot(page, 'website-preview-' + language);
+      const chooseBlog = dialog.getByRole('button', {name:'Blog', exact:true});
+      if (blog) {
+        assert.equal(await chooseBlog.getAttribute('aria-pressed'), 'false');
+        await chooseBlog.click();
+        assert.equal(await dialog.locator('.website-pages a').count(), 0);
+        assert.equal(await dialog.locator('.website-post').count(), manifest.blog.posts.length);
+        assert.equal(await dialog.getByText('SEO title').count(), 0);
+      } else assert.equal(await chooseBlog.count(), 0);
+      await shot(page, (blog ? 'blog-preview-' : 'website-preview-') + language);
       await primary.click();
       const feed = dialog.locator('.website-feed input');
       await feed.waitFor();
@@ -118,9 +188,14 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
       await page.waitForSelector('.editor-screen[data-database="true"]');
       const notes = await read(page);
       assert.equal(notes.find(row => row.id === '1').markdown, 'Private text');
-      assert.equal(notes.find(row => row.parentId === '1').markdown, '# Welcome');
       assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
-      assert.deepEqual(requests.find(Boolean), { action: 'connect', automatic: !phone, manifest, language });
+      assert.deepEqual(requests.find(Boolean), { action: blog ? 'connectBlog' : 'connect', automatic: !phone, manifest, language });
+      if (blog) {
+        await checkBlog({page, dialog, primary, phone, action, open, initial: notes, api, shot, language});
+        await page.context().close();
+        continue;
+      }
+      assert.equal(notes.find(row => row.parentId === '1').markdown, '# Welcome');
       await shot(page, 'website-connected-' + language);
       await primary.click();
       await dialog.getByText(/Ostatnia publikacja|Last published/).waitFor();
@@ -145,5 +220,5 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
     } finally { store.close(); db.close(); }
     await page.context().close();
   }
-  console.log('PASS website publishing, local-only exclusion, credential isolation and synced pages on desktop and mobile');
+  console.log('PASS website pages, blog drafts, publication, withdrawal and credential isolation on desktop and mobile');
 };

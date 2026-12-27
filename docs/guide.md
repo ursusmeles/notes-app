@@ -162,6 +162,12 @@ For a [connected website](websites.md), open a synced note without children or a
 
 Each page or language gets a row. Edit the text in the note and the metadata in its properties. Keep the order and types of the text blocks. With automatic publishing on, changes go public 30 seconds after the last synced edit. Open the same menu to check for errors, pause updates or publish now.
 
+### Add a blog post
+
+In a [connected blog](websites.md#blog-posts), choose **New**. Write the title and article, choose a language and tick **Publish** when ready. Each language has its own row. You can leave the intro, date, slug and cover blank.
+
+With automatic updates on, checked posts publish after sync. Untick **Publish** to take a post down. Use **⋯ → Publish to website…** to see published links, errors and manual publishing options.
+
 ## Sync, share and export
 
 Open the notebook picker at the bottom of the sidebar. In **Notebooks**, choose **Join with a key** and enter the server’s HTTPS address and invitation key. See [server setup](self-hosting.md#set-up-access) to create a notebook or manage access.

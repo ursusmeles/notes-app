@@ -4,27 +4,32 @@ import type { Connection } from './notebooks';
 
 type Page = { id: string; path: string; title: string; language: string };
 export type WebsiteIssue = {
-  title: string; reason: 'length' | 'structure' | 'field' | 'unavailable'; label?: string; index?: number; max?: number;
+  title: string; reason: 'length' | 'structure' | 'field' | 'unavailable' | 'article' | 'duplicate' | 'limit'; label?: string; index?: number; max?: number;
 };
-export type Website = { connected: false } | {
+export type Website = { connected: false } | ({
   connected: true; name: string; origin: string; code: string; automatic: boolean;
   updatedAt: number | null; pending: boolean; issues: string[]; details?: WebsiteIssue[]; pages: Page[]; parentId: string;
-};
+} & ({ kind?: 'pages' } | { kind: 'blog'; drafts: number; checked: number }));
 export type WebsiteAction =
-  | { action: 'connect'; manifest: WebsiteManifest; automatic: boolean }
+  | { action: 'connect' | 'connectBlog'; manifest: WebsiteManifest; automatic: boolean }
   | { action: 'automatic'; code: string; enabled: boolean }
   | { action: 'disconnect' | 'publish'; code: string };
 
 export async function manageWebsite(connection: Connection, id: string, action: WebsiteAction | undefined, signal: AbortSignal): Promise<Website> {
+  // A server without blog support must reject the action instead of publishing the fixed pages.
+  const connecting = action?.action === 'connect' || action?.action === 'connectBlog';
   const response = await fetch(connection.server + '/api/notes/' + encodeURIComponent(id) + '/website', {
     method: action ? 'POST' : 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error',
     headers: { Authorization: 'Bearer ' + connection.token, ...(action && { 'Content-Type': 'application/json' }) },
-    body: action && JSON.stringify(action.action === 'connect' ? { ...action, language: currentLanguage() } : action),
+    body: action && JSON.stringify(connecting ? { ...action, language: currentLanguage() } : action),
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   });
   if (response.status === 401) throw new Error(t("Klucz notesu jest nieprawidłowy lub został cofnięty."));
   if (response.status === 404) throw new Error(t("Zsynchronizuj notatkę i spróbuj ponownie."));
-  if (response.status === 409) throw new Error(action?.action === 'connect'
+  if (response.status === 409 && action?.action === 'connectBlog') {
+    throw new Error(t("Wybierz notatkę bez bazy i podnotatek. Sprawdź, czy serwer Notes obsługuje blogi."));
+  }
+  if (response.status === 409) throw new Error(connecting
     ? t("Wybierz notatkę bez bazy danych i podnotatek.") : t("Połączenie zmieniło się. Otwórz okno ponownie."));
   if (response.status === 422) throw new Error(t("Sprawdź strukturę i długość tekstów."));
   if (response.status === 400 || response.status === 413) throw new Error(t("Nieprawidłowy plik notes-site.json."));
