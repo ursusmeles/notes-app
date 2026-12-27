@@ -1,7 +1,7 @@
 import { attachmentBase64, attachmentBlob, fileDigest, noteAttachments } from './attachments';
 import { makeNotebookArchive, type ArchivedAttachment } from '../shared/notebookArchive.mjs';
 import { attachmentLimit } from '../shared/attachments.mjs';
-import { pickImportDirectory, type Folder } from './folderAccess';
+import type { Folder } from './folderAccess';
 import { basename, dirname, lower } from './markdownTree';
 import { mergeFields, parseMarkdown, type Frontmatter } from './markdownProperties';
 import type { Note } from './noteModel';
@@ -192,9 +192,4 @@ export async function readPortableFolder(root: Folder) {
     return mergeFields(note, parent, files.get(note.id)!.properties).note;
   });
   return makeNotebookArchive(first.name, restored, [...attachments.values()]);
-}
-
-export async function pickPortableFolder() {
-  const root = await pickImportDirectory();
-  return navigator.locks.request('notes-markdown-folder', () => readPortableFolder(root));
 }

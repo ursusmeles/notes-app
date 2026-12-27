@@ -8,6 +8,32 @@ import { makeNotebookArchive, readNotebookArchive } from '../shared/notebookArch
 import { openNotebooks } from './notebooks.mjs';
 import { openStore } from './store.mjs';
 
+test('active notebooks reuse SQLite handles, evict idle ones and retain writes across reopening', t => {
+  const directory = mkdtempSync(join(tmpdir(), 'notes-handles-'));
+  const legacy = openStore(join(directory, 'notes.sqlite'));
+  t.after(() => { legacy.close(); rmSync(directory, { recursive: true, force: true }); });
+  const catalog = openNotebooks(directory, legacy);
+  let reopened;
+  try {
+    const owner = catalog.replaceCreationKey();
+    const create = () => catalog.create({ name: 'Temporary' }, owner);
+    const handle = book => catalog.useStore(book, store => store);
+    const first = create();
+    const db = handle(first);
+    const initial = { id: 'one', title: 'Title', markdown: 'body', icon: null, font: 'sans', parentId: null,
+      position: 0, updatedAt: 1, archivedAt: null };
+    db.sync({ ...db.info(), changes: [{ id: initial.id, base: null, note: initial }] }, true, true, true);
+    assert.equal(handle(first), db);
+    for (let i = 0; i < 8; i++) handle(create());
+    assert.throws(() => db.info());
+    reopened = handle(first);
+    assert.notEqual(reopened, db);
+    assert.deepEqual(reopened.note(initial.id), initial);
+  } finally { catalog.close(); }
+  assert.throws(() => reopened.info());
+  assert.equal(legacy.info().revision, 0);
+});
+
 test('notebooks preserve the legacy store and isolate IDs, keys, notes, and revisions', () => {
   const directory = mkdtempSync(join(tmpdir(), 'notes-notebooks-'));
   const legacy = openStore(join(directory, 'notes.sqlite'));

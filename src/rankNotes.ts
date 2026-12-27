@@ -2,6 +2,7 @@ import { searchQuery } from './searchText';
 import type { Entry } from './searchCache';
 
 export type Header = { id: string; title: string; updatedAt: number };
+type PreparedHeader = Header & { folded: string };
 export type Hit = { id: string; title: string; excerpt: string; repeated: boolean };
 export type Page = { hits: Hit[]; total: number };
 
@@ -22,22 +23,37 @@ export function excerpt(body: string, match = -1, length = 0) {
   return (start > 0 ? '…' : '') + body.slice(start, end).trim() + (end < body.length ? '…' : '');
 }
 
-export function rankNotes(notes: Header[], query: string, index: Map<string, Entry>, limit: number): Page {
+// Prepare once per library change. All three match categories use this
+// ordering, including when a query changes or another page is requested.
+export function prepareHeaders(headers: Header[]): PreparedHeader[] {
+  return headers.map(({ id, title, updatedAt }) => ({ id, title, updatedAt, folded: searchQuery(title) }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export function rankNotes(notes: PreparedHeader[], query: string, index: Map<string, Entry> | null, limit: number): Page {
   const counts = new Map<string, number>();
-  const matches = notes.flatMap(note => {
-    const title = searchQuery(note.title).indexOf(query);
-    const body = index.get(note.id);
+  const starts: Header[] = [], contains: Header[] = [], content: Header[] = [];
+  let total = 0;
+  for (const note of notes) {
+    const title = note.folded.indexOf(query);
+    if (title < 0) {
+      const body = index?.get(note.id);
+      if (!body || body.updatedAt !== note.updatedAt || !body.folded.includes(query)) continue;
+    }
+    const group = title === 0 ? starts : title > 0 ? contains : content;
+    // Count duplicates even beyond the displayed page. Equal titles always
+    // land in the same category, so only retain counts for possible hits.
+    if (group.length < limit) {
+      group.push(note);
+      if (index) counts.set(note.title, (counts.get(note.title) ?? 0) + 1);
+    } else if (counts.get(note.title) === 1) counts.set(note.title, 2);
+    total++;
+  }
+  const hits = starts.concat(contains, content).slice(0, limit).map(note => {
+    const body = index?.get(note.id);
     const offset = body?.updatedAt === note.updatedAt ? body.folded.indexOf(query) : -1;
-    if (title < 0 && offset < 0) return [];
-    counts.set(note.title, (counts.get(note.title) ?? 0) + 1);
-    return [{ note, offset, rank: title === 0 ? 0 : title > 0 ? 1 : 2 }];
-  }).sort((a,b) => a.rank - b.rank || b.note.updatedAt - a.note.updatedAt);
-  return {
-    total: matches.length,
-    hits: matches.slice(0, limit).map(({ note, offset }) => {
-      const body = index.get(note.id);
-      return { id: note.id, title: note.title, repeated: counts.get(note.title)! > 1,
-        excerpt: excerpt(body?.updatedAt === note.updatedAt ? body.display : '', offset, query.length) };
-    }),
-  };
+    return { id: note.id, title: note.title, repeated: (counts.get(note.title) ?? 0) > 1,
+      excerpt: excerpt(body?.updatedAt === note.updatedAt ? body.display : '', offset, query.length) };
+  });
+  return { total, hits };
 }

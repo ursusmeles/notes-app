@@ -45,12 +45,13 @@ function fixture(t) {
     const book = catalog.create({ name }, owner);
     const use = fn => catalog.useStore(book, fn);
     const write = (...notes) => use(store => {
+      const committed = new Map();
       store.sync({ ...store.info(), changes: notes.map(next => {
         const previous = store.note(next.id);
         const base = previous ? createHash('sha256').update(JSON.stringify(previous)).digest('hex') : null;
         return { id: next.id, base, note: next };
-      }) }, true, true, true);
-      catalog.websites.synced(book, store);
+      }) }, true, true, true, 'editor', committed);
+      if (committed.size) catalog.websites.synced(book, store, committed);
     });
     write(note('blog', { markdown: 'Private planning notes' }));
     return { write, use, manage: (action, id = 'blog') => catalog.websites.manage(book, id, action) };
@@ -58,6 +59,26 @@ function fixture(t) {
   return { ...notebook('First'), notebook, feed: code => catalog.websites.publicSite(code),
     tick(ms) { t.mock.timers.tick(ms); catalog.websites.publishDue(); } };
 }
+
+test('autosaves skip unrelated blogs but refresh on ancestor changes and moves in both directions', t => {
+  const { write, use, manage } = fixture(t);
+  manage(connect());
+  const [article] = use(store => store.children('blog'));
+  const folder = note('folder');
+  write(folder, { ...use(store => store.note('blog')), parentId: folder.id });
+  const read = use(store => t.mock.method(store, 'note'));
+  function refreshed(next) {
+    read.mock.resetCalls();
+    write(next);
+    return read.mock.calls.some(call => call.arguments[0] === 'blog');
+  }
+  assert.equal(refreshed(note('private', { parentId: folder.id })), false);
+  assert.equal(refreshed({ ...article, parentId: null }), true);
+  assert.equal(refreshed(article), true);
+  assert.equal(refreshed(article), false);
+  assert.equal(refreshed({ ...folder, archivedAt: 123 }), true);
+  assert.equal(refreshed(folder), true);
+});
 
 test('blog connection imports posts independently of fixed pages and other notebooks', t => {
   const { write, use, manage, notebook, feed } = fixture(t);

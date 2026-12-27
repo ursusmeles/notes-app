@@ -19,10 +19,10 @@ Paths below start in `src/`. Pick the relevant scenarios from the last column fo
 | Area | Start with | Browser scenarios |
 | --- | --- | --- |
 | Editor input, IME and formatting | `editorInput.ts`, `editorKeyboard.ts`, `typing.ts`, `EditorToolbar.tsx` | `editorInput` `typing` `dockAndToggle` |
-| Blocks and Markdown | `editing.ts`, `writingBlocks.ts`, `dateMentions.ts`, `mediaFiles.ts` | `editing` `blocks` `dates` `media` |
-| Note tree, gestures and tabs | `NotesTree.tsx`, `useDrawerSwipe.ts`, `useNotebookTabs.ts` | `dragLanding` `journey` `tabPositions` |
+| Blocks and Markdown | `editorMarkdown.ts`, `editing.ts`, `writingBlocks.ts`, `dateMentions.ts`, `mediaFiles.ts` | `editing` `blocks` `dates` `media` `markdownWriting` |
+| Note tree, gestures and tabs | `NotesTree.tsx`, `useDrawerSwipe.ts`, `useNotebookTabs.ts` | `dragLanding` `journey` `tabPositions` `sidebarSpacing` |
 | Dialogs and nested navigation | `ui.tsx`, `styles.css`, `NotesApp.tsx`, `pageTransition.ts` | `motion` `pickerTabs` `journey` |
-| Offline search, tasks and daily notes | `searchIndex.ts`, `indexMarkdown.ts`, `AllTasks.tsx`, `DailyNotes.tsx`, `dailyModel.ts` | `warmIndex` `mobileSearch` `filteredTasks` `notebook` `lists` `daily` |
+| Offline search, tasks and daily notes | `searchIndex.ts`, `indexMarkdown.ts`, `AllTasks.tsx`, `DailyNotes.tsx`, `dailyModel.ts` | `warmIndex` `searchScale` `mobileSearch` `filteredTasks` `notebook` `lists` `daily` |
 | Database edits and rendering | `DatabaseView.tsx`, `DatabaseCard.tsx`, `DatabaseSettings.tsx`, `EntryActions.tsx` | `databaseViews` `quickEntry` `cardActions` `lists` `layouts` `linked` `relations` |
 | Persistence and sync | `notes.ts`, `draft.ts`, `sync.ts`, `useNotebookSync.ts` | `concurrentEdits` `migrationRetry` `localSync` `failureRecovery` |
 
@@ -50,7 +50,7 @@ Paths below start in `src/`. Pick the relevant scenarios from the last column fo
 
 - Use `node_modules/.bin/tsc --noEmit` for types. `npm run build` also builds the production app and offline worker.
 - `npm test` runs `scripts/*.test.mjs` and `server/*.test.mjs`. Target individual files with `node --test` during iteration. Run the broader suite for storage, sync and shared format changes.
-- For UI work, run matching Playwright scenarios, e.g. `npm run test:browser -- editing spacing`. Set `NOTES_CHROME` to a Chromium executable if needed. Register new `scripts/*.browser.cjs` files in `scripts/browser-tests.cjs`. Exact names matter because unmatched filters silently skip tests.
+- For UI work, run matching Playwright scenarios, e.g. `npm run test:browser -- editing spacing`. Set `NOTES_CHROME` to a Chromium executable if needed. The runner discovers `scripts/*.browser.cjs` and rejects unknown scenario names. See [performance checks](docs/performance.md) for the long-note and sync benchmarks.
 - Browser emulation cannot verify the Android keyboard, native storage or system intents. Report which platforms you actually tested.
 
 ## Builds and publishing

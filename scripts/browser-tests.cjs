@@ -925,6 +925,19 @@ async function editingDurability(browser) {
 }
 
 async function run(){
+  const files = require('node:fs').readdirSync(__dirname).filter(file => file.endsWith('.browser.cjs')).sort();
+  const scenarios = new Map([
+    editorInput, deliberateTouch, newTitle, checklistGrip, blockDrag, dragLanding, editingDurability, journey,
+    warmIndex, dockAndToggle, concurrentEdits, mobileSearch, databaseViews, tabPositions, localSync,
+    failureRecovery, styling, largeLibrary, filteredTasks, migrationRetry,
+  ].map(test => [test.name, test]));
+  for (const file of files) {
+    const name = file.slice(0, -'.browser.cjs'.length);
+    assert.ok(!scenarios.has(name), 'Duplicate browser scenario ' + name);
+    scenarios.set(name, browser => require('./' + file)({ browser, pageFor, note, db, read, shot, saved, waitForStorage }));
+  }
+  const filters = process.argv.slice(2);
+  for (const name of filters) assert.ok(scenarios.has(name), 'Unknown browser scenario ' + name);
   const {createServer}=await import('vite');
   const server=await createServer({server:{hmr:false,watch:null,host:'127.0.0.1',port:5188,strictPort:false},logLevel:'error'});
   let browser;
@@ -932,19 +945,13 @@ async function run(){
     await server.listen();
     origin=server.resolvedUrls.local[0];
     browser=await chromium.launch({executablePath:process.env.NOTES_CHROME,headless:true});
-    const additions = ['editing','blocks','media','notebook','spacing','typing','relations','layouts','quickEntry','cardActions','pickerTabs','linked','dates','motion','lists','daily','calendar','navigation','workspace','markdownTree','portableFolder','dropNote','website'].flatMap(name => {
-      const file='./'+name+'.browser.cjs';
-      if(!require('node:fs').existsSync(__dirname+'/'+file)) return [];
-      const scenario=require(file);
-      return [Object.defineProperty(async browser=>scenario({browser,pageFor,note,db,read,shot,saved,waitForStorage}), 'name', {value:name})];
-    });
-    for(const test of [...additions,editorInput,deliberateTouch,newTitle,checklistGrip,blockDrag,dragLanding,editingDurability,journey,warmIndex,dockAndToggle,concurrentEdits,mobileSearch,databaseViews,tabPositions,localSync,failureRecovery,styling,largeLibrary,filteredTasks,migrationRetry]){
-      if(process.argv[2] && !process.argv.slice(2).includes(test.name))continue;
+    for (const [name, test] of scenarios) {
+      if (filters.length && !filters.includes(name)) continue;
       try { await test(browser); }
       catch(error) {
-        console.error(test.name,error);
+        console.error(name,error);
         const page=browser.contexts().at(-1)?.pages().at(-1);
-        if(page) await shot(page,'failure-'+test.name).catch(()=>{});
+        if(page) await shot(page,'failure-'+name).catch(()=>{});
         process.exitCode=1;
       }
     }

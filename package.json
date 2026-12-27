@@ -1,6 +1,6 @@
 {
   "name": "offline-notes",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "test": "node --test --test-isolation=none scripts/*.test.mjs server/*.test.mjs",
     "test:live": "node scripts/test-live.mjs && node scripts/test-collaboration.mjs",
     "test:demo": "node scripts/test-demo.mjs",
+    "test:performance": "node scripts/performance.mjs",
     "test:browser": "node scripts/browser-tests.cjs",
     "build": "tsc --noEmit && vite build",
     "build:demo": "tsc --noEmit && vite build --mode demo --outDir dist-demo",

@@ -398,6 +398,7 @@ textarea.note-title {
   padding: 0;
 }
 .note-drawer {
+  --sidebar-section-gap: var(--space-2);
   --row-end-padding: calc(var(--tree-indent) + var(--space-1));
   position: fixed;
   inset: 0 auto 0 0;
@@ -449,11 +450,11 @@ textarea.note-title {
 .library-header {
   display: flex;
   flex: none;
-  min-height: 63px;
+  min-height: calc(63px + var(--sidebar-section-gap));
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 0 6px 0 14px;
+  padding: 0 6px var(--sidebar-section-gap) 14px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -686,7 +687,7 @@ textarea.note-title {
 
 .archive-divider {
   flex: none;
-  padding-block: 2px;
+  padding-block: calc(2px + var(--sidebar-section-gap)) 2px;
   border-top: 1px solid var(--border-strong);
 }
 [data-platform='android'] .archive-divider { padding-block-end: var(--space-3); }

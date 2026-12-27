@@ -5,7 +5,7 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { literalMarkdownDirectives } from './literalMarkdownDirectives';
-import { searchQuery } from './searchText';
+import { cleanText, foldSearchText } from './searchText';
 
 type SearchNode = { type: string; checked?: boolean | null; depth?: number; url?: string;
   position?: { start: { offset?: number } }; children?: SearchNode[]; value?: string; alt?: string | null; lang?: string | null };
@@ -13,6 +13,9 @@ type SearchNode = { type: string; checked?: boolean | null; depth?: number; url?
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkDirective).use(literalMarkdownDirectives).freeze();
 const inlineContainers = new Set(['paragraph', 'textDirective', 'heading', 'tableCell', 'emphasis', 'strong', 'delete', 'link', 'linkReference']);
 const imageData = /data:image\/[a-z+.-]+;base64,[a-z0-9+_/=-]+/gi;
+// Only skip remark when the text cannot contain Markdown formatting, block
+// markers, directives, escapes or entities. Plain paragraphs fold identically.
+const markup = /[\0\\`*_\[\]<>#~&|:]|(?:^|[\r\n])(?: {4}| {0,3}(?:[\t\-+=]|\d{1,9}[.)]))/;
 const calloutMarker = /(^|\n)[ \t]*\[!CALLOUT [a-z]+\](?:[ \t]+\p{Extended_Pictographic}\S*)?[ \t]*/giu;
 const admonitionMarker = /(^|\n)[ \t]*\[![\p{L}][\p{L}\p{N} _-]*\][ \t]*/gu;
 
@@ -29,6 +32,12 @@ export function indexMarkdown({ id, updatedAt, markdown }: {id: string; updatedA
   const tasks: Task[] = [];
   const headings: Heading[] = [];
   const links: NonNullable<Entry['links']> = [];
+  if (!markup.test(markdown)) {
+    const display = cleanText(markdown);
+    return { id, updatedAt, display, folded: foldSearchText(display), tasks, headings, links };
+  }
+  const linked = new Set<string>();
+  const excerpts = new Map<SearchNode, string>();
   // Avoid feeding megabytes of image bytes to remark. Keep an offset map for edits.
   const gaps: {at: number; length: number}[] = [];
   let removed = 0;
@@ -37,20 +46,28 @@ export function indexMarkdown({ id, updatedAt, markdown }: {id: string; updatedA
     removed += data.length;
     return '';
   });
+  let gap = 0, skipped = 0;
   function visit(node: SearchNode, parent?: SearchNode) {
     if (node.type === 'heading') {
       const title = plainText(node).trim();
       if (title) headings.push({ title, level: node.depth ?? 1 });
     }
     const target = node.type === 'link' && pageLinkId(node.url ?? '');
-    if (target && !links.some(l => l.id === target)) links.push({id: target, excerpt: plainText(parent ?? node).trim().slice(0, 120)});
+    if (target && !linked.has(target)) {
+      const context = parent ?? node;
+      const excerpt = excerpts.get(context) ?? plainText(context).trim().slice(0, 120);
+      excerpts.set(context, excerpt);
+      linked.add(target);
+      links.push({ id: target, excerpt });
+    }
     if (node.type === 'listItem' && typeof node.checked === 'boolean' && node.position?.start.offset !== undefined) {
       const start = node.position.start.offset;
       const marker = /^(?:[-*+]|\d+[.)])[ \t]+\[[ xX]\]/.exec(source.slice(start, start + 48));
       if (marker) {
         const pos = start + marker[0].length - 2;
-        const offset = gaps.reduce((value, gap) => gap.at <= pos ? value + gap.length : value, pos);
-        tasks.push({ offset, checked: node.checked, label: plainText(node.children?.[0] ?? node).trim().slice(0, 240) });
+        // List items are visited in source order. Count each removed image once.
+        while (gap < gaps.length && gaps[gap]!.at <= pos) skipped += gaps[gap++]!.length;
+        tasks.push({ offset: pos + skipped, checked: node.checked, label: plainText(node.children?.[0] ?? node).trim().slice(0, 240) });
       }
     }
     node.children?.forEach(child => visit(child, node));
@@ -61,6 +78,6 @@ export function indexMarkdown({ id, updatedAt, markdown }: {id: string; updatedA
     display = plainText(tree);
     visit(tree);
   } catch { /* Malformed Markdown remains searchable as text. */ }
-  display = display.replace(/\s+/gu, ' ').trim().normalize('NFC');
-  return { id, updatedAt, display, folded: searchQuery(display), tasks, headings, links };
+  display = cleanText(display);
+  return { id, updatedAt, display, folded: foldSearchText(display), tasks, headings, links };
 }

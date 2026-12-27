@@ -16,12 +16,24 @@ export function attachLive(server, notebooks, demoHost) {
     if (ws.bufferedAmount > 65536) return ws.terminate();
     ws.send(JSON.stringify(data));
   }
-  function roster(workspace, note) {
+  function roster(workspace, note, sender, moving = false) {
     if (!note) return;
-    const room = [...peers].filter(([ws, p]) => p.workspace === workspace && p.note === note && authorized(ws, p));
+    const room = [];
+    for (const [ws, peer] of peers) {
+      if (peer.workspace !== workspace || peer.note !== note) continue;
+      if (ws !== sender && !authorized(ws, peer)) continue; // sender already checked
+      const { id, name, anchor, head } = peer;
+      room.push([ws, { id, name, anchor, head }]);
+    }
     for (const [ws] of room) {
-      const others = room.filter(([socket]) => socket !== ws).slice(0, 20)
-        .map(([, { id, name, anchor, head }]) => ({ id, name, anchor, head }));
+      // The writer's own cursor is absent from their roster. Echoing the
+      // same remote positions can reset decorations mapped by local typing.
+      if (moving && ws === sender) continue;
+      const others = [];
+      for (const [socket, peer] of room) {
+        if (socket !== ws) others.push(peer);
+        if (others.length === 20) break;
+      }
       send(ws, { type: 'peers', note, peers: others });
     }
   }
@@ -62,13 +74,14 @@ export function attachLive(server, notebooks, demoHost) {
         return send(ws, { type: 'ready' });
       }
       if (!authorized(ws, peer) || message?.type !== 'presence') return;
-      const previous = peer.note;
+      const { note: previous, anchor, head } = peer;
       peer.note = typeof message.note === 'string' && /^[a-zA-Z0-9-]{1,128}$/.test(message.note) ? message.note : null;
       const pos = n => Number.isSafeInteger(n) && n >= 0 && n < 16000000 ? n : null;
       peer.anchor = pos(message.anchor);
       peer.head = pos(message.head);
       if (previous !== peer.note) roster(peer.workspace, previous);
-      roster(peer.workspace, peer.note);
+      const moving = previous === peer.note && (anchor !== peer.anchor || head !== peer.head);
+      roster(peer.workspace, peer.note, ws, moving);
     });
   });
   const interval = setInterval(() => {

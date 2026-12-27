@@ -179,11 +179,24 @@ export function blockSelectionShortcut() {
 // invalidates ProseMirror's input-rule history before Backspace can use it.
 type Shortcut = { root: Transaction; steps: Transaction[]; from: number; to: number; text: string };
 const recent = new PluginKey<Shortcut | null>('recent-block-shortcut');
+
+// ProseMirror groups adjacent typing for undo. A clipboard operation has its
+// own boundary on both sides, including native text, links and table pastes.
+function clipboardBoundary(view: EditorView) {
+  if (!view.editable || view.composing) return false;
+  view.dispatch(closeHistory(view.state.tr));
+  queueMicrotask(() => {
+    if (!view.isDestroyed) view.dispatch(closeHistory(view.state.tr));
+  });
+  return false;
+}
+
 export const blockShortcuts = $prose(() => new Plugin<Shortcut | null>({
   key: recent,
   view: touchSelection,
   props: {
     dragCopies: event => event.altKey || event.ctrlKey,
+    handleDOMEvents: { paste: clipboardBoundary, cut: clipboardBoundary },
     handleTextInput(view, from, to, text) {
       const { selection, storedMarks } = view.state;
       if (from !== selection.from || to !== selection.to || view.composing) return false;
@@ -265,6 +278,7 @@ export function taskPress(container: HTMLElement, toggle: (content: Element) => 
     label.setAttribute('aria-checked', String(box.classList.contains('checked')));
     const text = label.parentElement?.querySelector('.children p')?.textContent;
     if (text) label.setAttribute('aria-label', text);
+    else label.removeAttribute('aria-label');
   }
   const labels = new MutationObserver(changes => {
     const dirty = new Set<HTMLElement>();

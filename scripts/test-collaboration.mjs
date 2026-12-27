@@ -1,6 +1,7 @@
 // Run after npm run build. Two independent browser profiles use the production
 // app, real sync routes and a fresh server database on loopback.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import { withLiveServer } from './live-fixture.mjs';
 
@@ -49,6 +50,17 @@ await withLiveServer(async ({ origin, owner, request, enroll }) => {
   try {
     const [a, b] = await Promise.all([open('Alice'), open('Bob')]);
     await Promise.all([present(a, 'Bob'), present(b, 'Alice')]);
+    // Bob's first local change returns to his initial document. Milkdown's
+    // debounced listener ignores Alice's nonhistorical patch in between.
+    await focus(a, 0);
+    await a.keyboard.insertText('!');
+    await text(b, 'North!');
+    await focus(b, 0);
+    await b.keyboard.press('Backspace');
+    await Promise.all([text(a, 'North'), text(b, 'North')]);
+    assert.equal((await read())[0].markdown.split('\n')[0], 'North');
+    console.log('PASS locally removing a remote addition saves without leaving the editor');
+
     await focus(a, 0);
     await a.keyboard.press('Shift+Home');
     await b.locator('.live-caret').waitFor({ state: 'attached' });
@@ -152,6 +164,34 @@ await withLiveServer(async ({ origin, owner, request, enroll }) => {
     assert.equal(after.find(n => n.id !== note.id).markdown.trim(), note.markdown.trim());
     assert.deepEqual(errors, []);
     console.log('PASS version history, preview and restore as a separate synchronized note');
+
+    await a.locator('.tree-row[data-note-id="walk"] .note-row').click();
+    await present(b, 'Alice');
+    const south = 'South coast road' + right;
+    await text(a, south);
+    await focus(b, 1);
+    await b.keyboard.insertText(' Detour');
+    await text(a, south + ' Detour');
+    // A single remote commit changes both sides of Bob's last edit. Undo
+    // must keep both incoming paragraphs and remove only his local change.
+    const current = (await read()).find(n => n.id === note.id);
+    const base = createHash('sha256').update(JSON.stringify(current)).digest('hex');
+    const framed = { ...current, updatedAt: current.updatedAt + 1,
+      markdown: 'Departure\n\n' + current.markdown.trimEnd() + '\n\nArrival\n' };
+    await request(book.key, '/api/sync-v4', {
+      workspace: book.id, revision: 0, changes: [{ id: note.id, base, note: framed }],
+    });
+    await Promise.all([text(b, 'Departure'), text(b, 'Arrival')]);
+    await focused(b);
+    assert.equal(await paragraph(b), south + ' Detour');
+    await b.keyboard.press('Control+z');
+    await Promise.all([text(a, south), text(b, south)]);
+    const stored = await read();
+    assert.equal(stored.length, 2);
+    const restored = stored.find(n => n.id === note.id).markdown;
+    assert.equal(restored.trim(), framed.markdown.replace(' Detour', '').trim());
+    assert.deepEqual(errors, []);
+    console.log('PASS edits above and below an unchanged paragraph preserve its caret and local undo');
   } catch (error) {
     console.error('Browser errors:', errors);
     console.error('Stored test Markdown:', (await read()).map(n => n.markdown));

@@ -25,7 +25,7 @@ html:has(.notes-layout[data-desktop]), .notes-layout[data-desktop] {
   transition: none;
 }
 .notes-sidebar[hidden] { display: none; }
-.notes-sidebar .library-header { min-block-size: var(--nav-height); }
+.notes-sidebar .library-header { min-block-size: calc(var(--nav-height) + var(--sidebar-section-gap)); }
 .notes-sidebar .library-body { padding-block-start: var(--space-3); }
 .notes-sidebar { --sidebar-row-height: 38px; }
 .notes-sidebar .note-row > .button-face { min-block-size: var(--sidebar-row-height); }

@@ -4,6 +4,7 @@ import { Fragment } from '@milkdown/kit/prose/model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { $inputRule, $prose } from '@milkdown/kit/utils';
+import { activeInlineCode } from './plainPaste';
 
 const symbols: Record<string, string> = {
   '->': '→', '<-': '←', '<->': '↔', '=>': '⇒', '<=>': '⇔', '-->': '⟶', '<--': '⟵',
@@ -46,6 +47,9 @@ const prose = $inputRule(() => new InputRule(pattern,
     const link = state.schema.marks.link;
     if (link && (state.doc.rangeHasMark(start, end, link) || link.isInSet(state.storedMarks ?? pos.marks()))) return null;
     if (match[1]) {
+      // Some IMEs commit all three dashes together. Keep the divider literal
+      // until Enter instead of converting its final two dashes to an em dash.
+      if (input === '--' && prefix === '-') return null;
       const previous = recentSymbol.getState(state);
       const literal = previous?.from === start && input.startsWith(previous.symbol)
         ? previous.literal + input.slice(previous.symbol.length) : input;
@@ -87,14 +91,16 @@ const pairs: Record<string,string> = {
 };
 
 export function wrapSelection(view: EditorView, key: string) {
-  const { selection, schema, doc } = view.state;
+  const { selection, schema } = view.state;
   if (!view.editable || view.composing || selection.empty || !(selection instanceof TextSelection) ||
       !Object.hasOwn(pairs, key)) return false;
   const { from, to, anchor, head, $from } = selection;
-  const literal = $from.parent.type.spec.code || (schema.marks.inlineCode && doc.rangeHasMark(from, to, schema.marks.inlineCode));
+  const code = activeInlineCode(view);
+  const literal = $from.parent.type.spec.code || code;
   const pair = literal && (key === '"' || key === "'") ? key + key : pairs[key]!;
   // Insert at the two boundaries. Replacing selection.textContent would lose marks and inline nodes.
-  const tr = closeHistory(view.state.tr).insert(to, schema.text(pair[1]!)).insert(from, schema.text(pair[0]!));
+  const marks = code ? [code] : undefined;
+  const tr = closeHistory(view.state.tr).insert(to, schema.text(pair[1]!, marks)).insert(from, schema.text(pair[0]!, marks));
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, anchor + 1, head + 1)).scrollIntoView());
   return true;
 }

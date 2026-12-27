@@ -4,7 +4,7 @@ import { closestCenter, DndContext, DragOverlay, MouseSensor, pointerWithin, use
   type DragEndEvent, type DragMoveEvent } from '@dnd-kit/core';
 import { ArrowUpRight, GripVertical } from 'lucide-react';
 import { NodeSelection, Selection } from '@milkdown/kit/prose/state';
-import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject, type SyntheticEvent } from 'react';
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject, type SyntheticEvent } from 'react';
 import {
   blockLabel, bodyDropPoint, canMoveToList, childRows, moveBodyBlock, moveChildRows, readChildLayoutView, restoreChildBlock,
   type BodyBlock, type ChildLayoutView, type ChildRow,
@@ -18,11 +18,11 @@ import { Button } from './ui';
 import { useReorderableRow, useRowReordering } from './useRowReordering';
 
 const bodyId = 'note-body';
-const sourceId = (at: number) => 'source:' + at;
+const sourceId = 'source:body';
 const marginSweepDistance = 6;
 type Edge = 'before' | 'after';
 type DropMark = { id: string; edge?: Edge; line?: number; width?: number; left?: number };
-type Activators = Map<string, NonNullable<ReturnType<typeof useDraggable>['listeners']>>;
+type ActivateBlock = (block: BodyBlock, event: SyntheticEvent, name: 'onMouseDown' | 'onTouchStart') => boolean;
 type Sweep = {
   pointerId: number; gutter: HTMLDivElement; layout: ChildLayoutView; anchor: BodyBlock;
   y: number; crossedBlock: boolean; initialY: number; canSweep: boolean;
@@ -72,19 +72,23 @@ function ChildListRow({ row, disabled, edge, onOpen, onMenu }: {
   </li>;
 }
 
-const BodySource = memo(function BodySource({ block, activators }: { block: BodyBlock; activators: Activators }) {
-  const id = sourceId(block.at);
-  const { setNodeRef, listeners } = useDraggable({ id });
-  useLayoutEffect(() => {
+// A single pointer can drag only one block. Register one source for the
+// editor and bind its DOM node at pickup. Using character offsets as React
+// keys used to unmount every following drag source on each keystroke.
+function BodySource({ activate, source }: {
+  activate: RefObject<ActivateBlock | null>; source: RefObject<BodyBlock | null>;
+}) {
+  const { setNodeRef, listeners } = useDraggable({ id: sourceId });
+  useImperativeHandle(activate, () => (block, event, name) => {
+    const start = listeners?.[name];
+    if (!start) return false;
+    source.current = block;
     setNodeRef(block.element);
-    return () => setNodeRef(null);
-  }, [block.element, setNodeRef]);
-  useLayoutEffect(() => {
-    if (listeners) activators.set(id, listeners);
-    return () => { activators.delete(id); };
-  }, [activators, id, listeners]);
+    start(event);
+    return true;
+  }, [setNodeRef, listeners, source]);
   return null;
-});
+}
 
 function EditorBody({ root, line, width, left, start, click, desktop, hover, leave, gutter, onMenu }: {
   root: RefObject<HTMLDivElement | null>; line?: number; width?: number; left?: number; desktop?: boolean;
@@ -146,25 +150,25 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
 }) {
   const [activeId, setActiveId] = useState<string>();
   const [mark, setMark] = useState<DropMark>();
-  const [hovered, setHovered] = useState<number>();
+  const [hovered, setHovered] = useState<BodyBlock>();
   const [menu, setMenu] = useState<ElementMenuTarget>();
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const dropColumn = useRef(0);
-  const activators = useRef<Activators>(new Map());
+  const activate = useRef<ActivateBlock>(null);
+  const picked = useRef<BodyBlock>(null);
   const pendingClick = useRef(false);
   const lastTouch = useRef(-Infinity);
   const sweep = useRef<Sweep | null>(null);
   const scrollFrame = useRef(0);
   const draggingSelection = useRef<DesktopBlockSelection | null>(null);
   const rows = childRows(view?.doc, notes);
-  const bodies = view?.blocks ?? [];
   const rowIds = rows.map(row => row.id);
   const sensors = useRowReordering([...rowIds, bodyId], 225, BodyMouseSensor);
-  const inBody = (id: string) => bodies.find(block => sourceId(block.at) === id);
+  const inBody = (id: string) => id === sourceId ? picked.current ?? undefined : undefined;
   const hoverFrame = useRef(0);
   useLayoutEffect(() => () => cancelAnimationFrame(hoverFrame.current), [view, activeId]);
 
-  function blockAt(target: Element, y?: number, blocks = bodies) {
+  function blockAt(target: Element, y?: number, blocks = view?.blocks ?? []) {
     if (y !== undefined && target.closest('.desktop-block-gutter')) return verticalBlock(blocks, y, false);
     if (y !== undefined && target.matches('.managed-list')) {
       const rows = blocks.filter(block => isListItem(block.block) && target.contains(block.element));
@@ -178,7 +182,7 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     if (activeId || sweep.current || !(target instanceof Element)) return;
     cancelAnimationFrame(hoverFrame.current);
     hoverFrame.current = requestAnimationFrame(() => {
-      if (!sweep.current && target.isConnected) setHovered(blockAt(target, clientY)?.at);
+      if (!sweep.current && target.isConnected) setHovered(blockAt(target, clientY));
     });
   }
 
@@ -246,7 +250,7 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     if (event.button !== 0 || event.pointerType !== 'mouse' || activeId || !view) return;
     const layout = view.doc === view.editor.state.doc ? view : readChildLayoutView(view.editor);
     const onGrip = event.target instanceof Element && !!event.target.closest('.desktop-block-grip');
-    const hit = onGrip ? layout.blocks.find(block => block.at === hovered) : verticalBlock(layout.blocks, event.clientY, true);
+    const hit = onGrip ? layout.blocks.find(block => block.at === hovered?.at) : verticalBlock(layout.blocks, event.clientY, true);
     if (!hit) return;
     const selectedNode = selectedNodeAt(hit, layout.blocks);
     const source = selectedNode ?? hit;
@@ -297,9 +301,7 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     if (!view || view.editor.hasFocus() || document.activeElement?.matches('.note-title') ||
         !(target instanceof Element) || target.closest('a, button, input, textarea, select')) return;
     const block = blockAt(target);
-    const activate = block && activators.current.get(sourceId(block.at))?.[name];
-    if (!activate) return;
-    activate(event);
+    if (!block || !activate.current?.(block, event, name)) return;
     if (name === 'onMouseDown') {
       // Keep ProseMirror from starting a selection until the press resolves to a click.
       event.preventDefault();
@@ -403,8 +405,8 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     reset();
     if (!view) return;
     const { editor } = view;
+    if (source && (source.at >= editor.state.doc.content.size || editor.state.doc.nodeAt(source.at) !== source.block)) return;
     if (source && target) {
-      if (editor.state.doc.nodeAt(source.at) !== source.block) return;
       const selection = range ?? DesktopBlockSelection.between(editor.state.doc, source.at, source.at);
       if (selection instanceof DesktopBlockSelection) {
         landing.destination(onDropBlocks(target.id, selection), () => target.link);
@@ -439,10 +441,12 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
 
   const active = rows.find(row => row.id === activeId);
   const activeBlock = activeId && inBody(activeId);
-  const hoveredBlock = desktop && !disabled && !reading && !activeId ? bodies.find(block => block.at === hovered) : undefined;
+  const hoveredBlock = desktop && !disabled && !reading && !activeId && hovered &&
+    view && view.doc === view.editor.state.doc && hovered.element.isConnected && hovered.at < view.doc.content.size &&
+    view.doc.nodeAt(hovered.at) === hovered.block ? hovered : undefined;
   const gripBounds = hoveredBlock?.element.getBoundingClientRect();
   const gutter = desktop && view && !disabled && !reading && <div className="desktop-block-gutter"
-    data-selection-hover={hoveredBlock && (selectedNodeAt(hoveredBlock, bodies) || selectedRange(hoveredBlock)) ? true : undefined}
+    data-selection-hover={hoveredBlock && (selectedNodeAt(hoveredBlock, view.blocks) || selectedRange(hoveredBlock)) ? true : undefined}
     onPointerDown={startSweep} onPointerMove={moveSweep}
     onPointerUp={event => {
       const current = sweep.current;
@@ -455,7 +459,7 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
     onMouseDown={event => {
       const current = sweep.current;
       if (event.button !== 0 || activeId || !current) return;
-      if (!current.canSweep) activators.current.get(sourceId(current.anchor.at))?.onMouseDown?.(event);
+      if (!current.canSweep) activate.current?.(current.anchor, event, 'onMouseDown');
       event.preventDefault();
     }} onClick={event => {
       if (event.detail === 0 && hoveredBlock && !activeId) clickMargin(hoveredBlock);
@@ -499,7 +503,7 @@ export function ChildNoteLayout({ view, notes, root, disabled, reading, desktop,
       <EditorBody root={root} line={mark?.line} width={mark?.width} left={mark?.left} start={startBody} click={clickBody}
         desktop={desktop} hover={hoverBody} leave={() => { cancelAnimationFrame(hoverFrame.current); setHovered(undefined); }} gutter={gutter}
         onMenu={desktop && !disabled && !reading ? bodyMenu : undefined} />
-      {view && !disabled && !reading && bodies.map(block => <BodySource key={sourceId(block.at)} block={block} activators={activators.current} />)}
+      {view && !disabled && !reading && <BodySource activate={activate} source={picked} />}
       {desktop && view && !disabled && !reading && menu && <DesktopElementMenu target={menu} editor={view.editor}
         notes={notes} controls={context} onClose={() => setMenu(undefined)} />}
     </div>

@@ -2,6 +2,14 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## 1.7.1 · 27 December 2026
+
+- Typing in long notes, searching large notebooks and updating All tasks take less work. The sidebar has more space below the header and above search.
+- Undo a paste separately from earlier typing. Markdown pasted into inline code stays literal.
+- New checklist items respect the completed-last setting. Pressing Enter at the start of a completed task keeps its checkmark with its text.
+- A local edit that removes a collaborator’s addition now saves immediately after typing stops. Adding paragraphs around someone’s work preserves their caret and undo history when the intervening blocks can be identified.
+- Sharing and publishing wait for pending changes to sync. Editing unrelated notes skips website refreshes.
+
 ## 1.7.0 · 27 December 2026
 
 - Turn on **Live collaboration** in a connected notebook to see other editors’ cursors, selections and changes. Undo applies to your own edits.

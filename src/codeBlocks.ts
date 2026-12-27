@@ -5,6 +5,7 @@ import { languages } from '@codemirror/language-data';
 import { classHighlighter, highlightTree } from '@lezer/highlight';
 import { codeBlockSchema } from '@milkdown/kit/preset/commonmark';
 import type { Node } from '@milkdown/kit/prose/model';
+import { ReplaceStep } from '@milkdown/kit/prose/transform';
 import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet, type EditorView, type NodeViewConstructor } from '@milkdown/kit/prose/view';
 import { $prose, $view } from '@milkdown/kit/utils';
@@ -284,7 +285,7 @@ const highlightCodeBlocks = $prose(ctx => {
     const decorations: Decoration[] = [];
     const { lines } = readDisplay();
     doc.descendants((node, pos) => {
-      if (node.type !== type) return;
+      if (node.type !== type) return !node.isTextblock;
       if (lines) {
         const text = node.textContent;
         let offset = 0;
@@ -320,7 +321,7 @@ const highlightCodeBlocks = $prose(ctx => {
 
   function loadLanguages(view: EditorView) {
     view.state.doc.descendants(node => {
-      if (node.type !== type) return;
+      if (node.type !== type) return !node.isTextblock;
       const language = detected(node)?.description;
       if (language && !language.support && !requested.has(language)) {
         requested.add(language);
@@ -336,7 +337,20 @@ const highlightCodeBlocks = $prose(ctx => {
     key: highlightKey,
     state: {
       init: (_, state) => decorate(state.doc),
-      apply: (tr, previous) => tr.docChanged || tr.getMeta(highlightKey) ? decorate(tr.doc) : previous,
+      apply(tr, previous) {
+        if (tr.getMeta(highlightKey)) return decorate(tr.doc);
+        if (!tr.docChanged) return previous;
+        // A text edit within one prose block only shifts later code samples.
+        // Keep their tokens and line numbers instead of recreating every widget.
+        const [step] = tr.steps;
+        if (tr.steps.length === 1 && step instanceof ReplaceStep &&
+            !step.slice.openStart && !step.slice.openEnd && step.slice.content.content.every(n => n.isInline)) {
+          const start = tr.before.resolve(step.from);
+          if (start.parent.isTextblock && start.parent.type !== type && step.to <= start.end())
+            return previous.map(tr.mapping, tr.doc);
+        }
+        return decorate(tr.doc);
+      },
     },
     props: { handleDOMEvents: { keydown: indentCode }, decorations: state => highlightKey.getState(state) },
     view(view) {

@@ -5,8 +5,7 @@ import { BookOpen, Check, Download, Ellipsis, FolderOpen, KeyRound, Plus, Shield
 import { useState } from 'react';
 import type { NotebookArchive } from '../shared/notebookArchive.mjs';
 import { DatabaseDialog } from './DatabaseCells';
-import { canImportFolder } from './folderAccess';
-import { pickPortableFolder } from './portableFolder';
+import { canImportFolder, folderLock, pickImportDirectory } from './folderAccess';
 import { MarkdownControls } from './MarkdownWorkspace';
 import { NotebookAccessPanel } from './NotebookAccessPanel';
 import { exportNotebook, readNotebookFile } from './notebookFiles';
@@ -14,6 +13,13 @@ import {
   createNotebook, defaultServer, importNotebook, joinNotebook, removeNotebook, renameNotebook, restoreLocalNotebook, selectNotebook, type Notebook,
 } from './notebooks';
 import { Button } from './ui';
+
+async function pickPortableFolder() {
+  // Opening the picker must happen during the user's click, before imports.
+  const root = await pickImportDirectory();
+  const { readPortableFolder } = await import('./portableFolder');
+  return navigator.locks.request(folderLock, () => readPortableFolder(root));
+}
 
 type Panel = 'create' | 'join' | 'manage' | 'rename' | 'remove' | 'access' | 'export' | 'import' | null;
 

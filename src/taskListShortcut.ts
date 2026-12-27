@@ -32,23 +32,34 @@ export function splitTaskItem(ctx: Ctx, view: EditorView, event: KeyboardEvent) 
   const listItem = listItemSchema.type(ctx);
   const item = findParentNodeType(state.selection.$from, listItem);
   if (!item) return false;
+  const insertAbove = () => {
+    const blank = listItem.create({ ...item.node.attrs, checked: false }, paragraphSchema.type(ctx).create());
+    const tr = state.tr.insert(item.from, blank);
+    tr.setSelection(TextSelection.create(tr.doc, item.from + 2));
+    sortChecklist(tr, tr.doc.resolve(item.from).before());
+    view.dispatch(tr.scrollIntoView());
+  };
   if (event.ctrlKey || event.metaKey) {
     if (item.node.attrs.checked == null || state.selection.to >= item.to || state.selection.$from.parent.type.spec.code) return false;
     if (event.repeat) return true;
     if (!event.shiftKey) toggleTask(view, item.from, true);
-    else {
-      const blank = listItem.create({ ...item.node.attrs, checked: false }, paragraphSchema.type(ctx).create());
-      const tr = state.tr.insert(item.from, blank);
-      view.dispatch(tr.setSelection(TextSelection.create(tr.doc, item.from + 2)).scrollIntoView());
-    }
+    else insertAbove();
     return true;
   }
   if (event.shiftKey) return false;
+  // Splitting at the very start must not leave the check on a blank row and
+  // turn the original completed task back into an open one.
+  if (item.node.attrs.checked === true && state.selection.empty && state.selection.from === item.from + 2 &&
+      state.selection.$from.parent.type === paragraphSchema.type(ctx) && state.selection.$from.parent.content.size) {
+    insertAbove();
+    return true;
+  }
 
   const splitListItem = ctx.get(commandsCtx).get(splitListItemCommand.key)();
   return splitListItem(state, (transaction) => {
     const newItem = findParentNodeType(transaction.selection.$from, listItem);
     if (newItem?.node.attrs.checked === true) transaction.setNodeAttribute(newItem.from, 'checked', false);
+    if (newItem?.node.attrs.checked != null) sortChecklist(transaction, transaction.doc.resolve(newItem.from).before());
     view.dispatch(transaction);
   }, view);
 }

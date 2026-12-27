@@ -14,7 +14,7 @@ import { NoteHeading, type TitleRequest } from './NoteHeading';
 import { noteIcon } from './NoteIcon';
 import { usePageTransition } from './pageTransition';
 import type { SearchPosition } from './NoteSearch';
-import { useNotebookSync } from './useNotebookSync';
+import { useNotebookSync, useSyncRunner } from './useNotebookSync';
 import { useDrawerSwipe } from './useDrawerSwipe';
 import { dateFormatter, t } from './language';
 import { App } from '@capacitor/app';
@@ -26,7 +26,7 @@ import { noteAttachments } from './attachments';
 import type { SharedCapture } from './captureModel';
 import { encodeDatabaseData, moveItem, readDatabaseData, setCellValue, setDatabaseConfig, toggleDatabase, type Database, type Property, type Value, type Values } from './databaseModel';
 import { NoteContextMenu, type NoteMenuAction, type NoteMenuTarget } from './NoteContextMenu';
-import { preferredConnection, readRegistry, recoverableNotebooks, refreshNotebook, registryKey, type Notebook } from './notebooks';
+import { preferredConnection, readRegistry, recoverableNotebooks, registryKey, type Notebook } from './notebooks';
 import type { NoteEditorHandle } from './NoteEditor';
 import type { DraftResult } from './draft';
 import { AndroidUpdateNotice } from './androidUpdates';
@@ -41,7 +41,6 @@ import { entryFields, isTemplate, templateData, templateLibrary } from './templa
 import { PinnedNotes } from './PinnedNotes';
 import { recentSearchResults, useSearchIndex } from './searchIndex';
 import { QuickCapture } from './QuickCapture';
-import { sync } from './sync';
 import { useNotebookTabs } from './useNotebookTabs';
 import { browserTarget, useNoteHistory } from './useNoteHistory';
 import { tabLibrarySection, type LibrarySection, type NoteTab } from './tabSession';
@@ -133,8 +132,6 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
   const tabsKey = notebookStorageKey(notebookId, 'notes-desktop-tabs');
   const config = notebook?.connection;
   const liveName = useLiveName(notebookId);
-  const currentNotebook = useRef(notebook);
-  currentNotebook.current = notebook;
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [recovery, setRecovery] = useState<DraftResult>();
   const [selection, setSelection] = useState<Selection>(null);
@@ -151,10 +148,6 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [deleteError, setDeleteError] = useState('');
-  const [syncStatus, setSyncStatus] = useState('');
-  const [lastSyncedAt, setLastSyncedAt] = useState<number>();
-  const [syncError, setSyncError] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
   const [pinnedIds, setPinnedIds] = useState(() => readNoteIds(pinsKey));
   const [recentIds, setRecentIds] = useState(() => readNoteIds(recentKey).slice(0, recentLimit));
@@ -459,52 +452,10 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
     if (!saved) throw new Error('Pending note changes could not be saved');
   }
 
-  const running = useRef<Promise<boolean> | null>(null);
-  const queuedSync = useRef(false);
-  const lastRefresh = useRef(0);
-  const retryTimer = useRef(0);
-  const disposed = useRef(false);
-  useEffect(() => {
-    disposed.current = false;
-    return () => { disposed.current = true; clearTimeout(retryTimer.current); };
-  }, []);
-  function runSync(): Promise<boolean> {
-    const current = currentNotebook.current;
-    if (!current?.connection || disposed.current) return Promise.resolve(false);
-    if (running.current) {
-      queuedSync.current = true;
-      return running.current;
-    }
-    setSyncing(true);
-    if (Date.now() - lastRefresh.current > 30000) {
-      lastRefresh.current = Date.now();
-      void refreshNotebook(current, () => currentNotebook.current === current).catch(() => {});
-    }
-    running.current = sync(notebookId, current.connection, applyRemote, () => editing.current,
-      liveName === null ? undefined : existing => !!editor.current?.canReceive(existing),
-      () => {
-        clearTimeout(retryTimer.current);
-        retryTimer.current = window.setTimeout(() => void runSync(), 500);
-      }).then(synced => {
-      if (!synced) return false;
-      setSyncError(false);
-      setLastSyncedAt(Date.now());
-      setSyncStatus('');
-      return true;
-    }).catch((e: unknown) => {
-      setSyncError(true);
-      setSyncStatus(e instanceof Error && !(e instanceof TypeError) && e.name !== 'TimeoutError'
-        ? e.message : t("Brak połączenia. Notes ponowi synchronizację."));
-      return false;
-    }).finally(() => {
-      running.current = null;
-      if (queuedSync.current) {
-        queuedSync.current = false;
-        void runSync();
-      } else setSyncing(false);
-    });
-    return running.current;
-  }
+  const { runSync, syncing, syncStatus, syncError, lastSyncedAt } = useSyncRunner(
+    notebook, applyRemote, () => editing.current,
+    liveName === null ? undefined : existing => !!editor.current?.canReceive(existing),
+  );
 
   async function tapSync() {
     if (!config) { setPickerOpen(true); return; }
@@ -1307,11 +1258,7 @@ function NotebookScreen({ demo, notebook, registry, pickerOpen, setPickerOpen }:
         server={preferredConnection(registry)?.server} recoverable={recoverableNotebooks(registry)}
         syncStatus={syncMessage} syncError={syncError && !syncing} onClose={() => setPickerOpen(false)} />)}
       {websiteId && config && <Suspense fallback={null}><WebsiteDialog key={websiteId} id={websiteId} connection={config}
-        onClose={() => setWebsiteId(undefined)} onSync={async () => {
-          // A sync already in flight may predate the final local edit or the new server-side rows.
-          await running.current;
-          return runSync();
-        }} /></Suspense>}
+        onClose={() => setWebsiteId(undefined)} onSync={runSync} /></Suspense>}
       {templatePicker && <TemplatePicker {...templateActions} onClose={() => setTemplatePicker(undefined)} onUse={template => {
         setTemplatePicker(undefined);
         createNote(templatePicker.parentId, templatePicker.values, template);

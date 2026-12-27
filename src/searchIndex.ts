@@ -50,20 +50,37 @@ export function useSearchIndex(notebook: string, notes: Note[], recent: string[]
     if (removed.length) thread?.postMessage({ removed });
     for (const [id, entry] of index) if (library.get(id)?.updatedAt !== entry.updatedAt) index.delete(id);
     const priority = new Set([draft?.id, ...recents.current]);
-    const queue = [...library.values()].filter(n => index.get(n.id)?.updatedAt !== n.updatedAt || n === draft)
-      .sort((a,b) => Number(priority.has(b.id)) - Number(priority.has(a.id)));
+    const first: Note[] = [], rest: Note[] = [];
+    for (const note of library.values()) {
+      if (note !== draft && index.get(note.id)?.updatedAt === note.updatedAt) continue;
+      (priority.has(note.id) ? first : rest).push(note);
+    }
+    const queue = first.concat(rest);
     indexing.current = queue.length > 0;
     if (watching.current) advance(n => n + 1);
     let live = true;
     let timer: number;
+    let start = 0, lastProgress = 0, retrying = false;
+    const batchSize = thread ? 32 : 8;
+    // Index every batch immediately, but avoid rebuilding an open task list
+    // or re-running a search for each small batch on a cold library.
+    function next() {
+      const now = performance.now();
+      if (watching.current && start < queue.length && now - lastProgress >= 100) {
+        advance(value => value + 1);
+        lastProgress = now;
+      }
+      timer = window.setTimeout(batch, 0);
+    }
     async function batch() {
-      if (!queue.length) {
+      if (start >= queue.length) {
         if (indexing.current) advance(value => value + 1);
         indexing.current = false;
         return;
       }
       indexing.current = true;
-      const slice = queue.splice(0, 32);
+      const slice = queue.slice(start, start + batchSize);
+      start += slice.length;
       try {
         const full = await searchBodies(notebook, slice);
         if (!live) return;
@@ -74,12 +91,17 @@ export function useSearchIndex(notebook: string, notes: Note[], recent: string[]
           const { indexMarkdown } = await import('./indexMarkdown');
           if (!live) return;
           for (const note of full) index.set(note.id, indexMarkdown(note));
-          if (watching.current) advance(value => value + 1);
-          timer = window.setTimeout(batch, 0);
+          next();
         }
+        retrying = false;
       } catch (error) {
-        console.error(error);
-        if (live) timer = window.setTimeout(batch, 20);
+        if (!live) return;
+        // A transient read error used to silently drop the entire batch.
+        // Retry once, then let later notes continue if the provider is down.
+        if (retrying) console.error(error);
+        else start -= slice.length;
+        retrying = !retrying;
+        timer = window.setTimeout(batch, 20);
       }
     }
     const indexed = (event: MessageEvent<{generation: number; results: Entry[]}>) => {
@@ -87,8 +109,7 @@ export function useSearchIndex(notebook: string, notes: Note[], recent: string[]
       for (const entry of event.data.results) {
         if (library.get(entry.id)?.updatedAt === entry.updatedAt) index.set(entry.id, entry);
       }
-      if (watching.current) advance(value => value + 1);
-      timer = window.setTimeout(batch, 0);
+      next();
     };
     thread?.addEventListener('message', indexed);
     timer = window.setTimeout(batch, 0);
@@ -102,8 +123,8 @@ export function useSearchIndex(notebook: string, notes: Note[], recent: string[]
   return { entries: entries.current, version, indexing: thread === undefined || indexing.current, thread };
 }
 
-export function recentSearchResults(notes: Note[], recentIds: string[], index: Map<string, Entry>): SearchResult[] {
-  const notesById = new Map(notes.map(note => [note.id, note]));
+export function recentSearchResults(notes: Note[] | Map<string, Note>, recentIds: string[], index: Map<string, Entry>): SearchResult[] {
+  const notesById = Array.isArray(notes) ? new Map(notes.map(note => [note.id, note])) : notes;
   return recentIds.flatMap(id => {
     const note = notesById.get(id);
     if (!note) return [];

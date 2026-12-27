@@ -13,6 +13,12 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   const first = paragraphs.first(), last = paragraphs.last();
   const key = command => page.keyboard.press(command);
   const type = text => page.keyboard.type(text);
+  const paste = (text, html = '') => editor.evaluate((e, [text, html]) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', text);
+    if (html) data.setData('text/html', html);
+    e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  }, [text, html]);
   const selected = () => page.evaluate(() => getSelection().toString());
   for (const copy of [true,false]) {
     await first.click();
@@ -48,11 +54,7 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
 
   await paragraphs.nth(1).click();
   await key('Control+a');
-  await editor.evaluate(e => {
-    const data = new DataTransfer();
-    data.setData('text/plain','https://example.test/plan');
-    e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
-  });
+  await paste('https://example.test/plan');
   assert.equal(await editor.locator('a[href="https://example.test/plan"]').innerText(),'Strona');
 
   const items = editor.locator('li.list-item');
@@ -84,11 +86,7 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   await type('1/2 1/4 3/4 << >>');
   assert.equal(await last.textContent(),'1/2 1/4 3/4 << >>');
   await key('Enter');
-  await editor.evaluate((e,text) => {
-    const data = new DataTransfer();
-    data.setData('text/plain',text);
-    e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
-  },'Test -> ... (tm) ←');
+  await paste('Test -> ... (tm) ←');
   await type('>');
   assert.equal(await last.textContent(),'Test -> ... (tm) ←>');
   await key('Enter');
@@ -139,6 +137,30 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   await key('ArrowRight');
   await type(' --');
   assert.equal(await last.textContent(),'w "domu" -- -> ... (tm) —');
+  await key('Enter');
+  await type('Start');
+  await paste('**mark**');
+  await type('tail');
+  // Rapid typing before and after paste must stay in separate undo groups.
+  for (const expected of ['Startmark','Start']) {
+    await key('Control+z');
+    assert.equal(await last.textContent(),expected);
+  }
+  await key('Control+Shift+z');
+  assert.equal(await last.textContent(),'Startmark');
+  await key('End');
+  await key('Enter');
+  await key('Control+e');
+  await paste('**bold**','<strong>bold</strong>');
+  await type('->');
+  assert.equal(await last.locator('code').textContent(),'**bold**->');
+  await key('Home');
+  await key('ArrowRight');
+  await key('Shift+ArrowRight');
+  await type('"');
+  assert.equal(await last.locator('code').textContent(),'*"*"bold**->');
+  await paste('__raw__');
+  assert.equal(await last.locator('code').textContent(),'*"__raw__"bold**->');
   await page.context().close();
 
   const mobile = await pageFor(browser,[note(1,'Dotyk','~~~\ntest\n~~~\n\nPoczątek\n\nCel')],true);
@@ -171,9 +193,16 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   await body.evaluate(e=>e.dispatchEvent(new InputEvent('beforeinput',
     {inputType:'deleteContentBackward',bubbles:true,cancelable:true})));
   assert.equal(await body.locator('p').last().textContent(),'<=>');
+  await mobile.keyboard.press('Enter');
+  await session.send('Input.imeSetComposition',{text:'---',selectionStart:3,selectionEnd:3});
+  await session.send('Input.insertText',{text:'---'});
+  await body.locator('p').filter({hasText:'---'}).waitFor();
+  await mobile.keyboard.press('Enter');
+  await body.locator('hr').waitFor();
   await mobile.context().close();
   const checklist = await pageFor(browser, [note(1,'Zadania',
-    ':::checklist{hide=true bottom=true}\n- [ ] Pierwsze\n- [ ] Drugie\n:::')]);
+    ':::checklist{hide=true bottom=true}\n- [ ] Pierwsze\n- [ ] Drugie\n:::'),
+    note(2,'Zakupy',':::checklist{bottom=true}\n- [ ] Kawa\n- [x] Sok\n- [x] Woda\n:::')]);
   const rows = checklist.locator('.ProseMirror li p:visible');
   await rows.first().click();
   await checklist.keyboard.press('Control+Enter');
@@ -186,6 +215,21 @@ module.exports = async function typing({browser,pageFor,note,read,saved,shot}) {
   await checklist.mouse.click(680,712);
   await checklist.keyboard.insertText('Po liście');
   assert.equal(await checklist.locator('.ProseMirror > p').last().textContent(),'Po liście');
+  await checklist.locator('.tree-row[data-note-id="2"] .note-row').click();
+  await rows.filter({hasText:'Woda'}).waitFor();
+  for (const [position, action, text] of [
+    ['End','Enter','Ryż'], ['Home','Enter','Ser'], ['End','Control+Shift+Enter','Sól'],
+  ]) {
+    await rows.last().click();
+    await checklist.keyboard.press(position);
+    await checklist.keyboard.press(action);
+    await checklist.keyboard.insertText(text);
+    assert.equal(await checklist.locator('.ProseMirror .label.checked').count(),2);
+  }
+  assert.deepEqual(await rows.allTextContents(),['Kawa','Ryż','Ser','Sól','Sok','Woda']);
+  await checklist.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  await saved(checklist);
+  assert.match((await read(checklist)).find(n=>n.id==='2').markdown, /- \[ \] Sól\n- \[x\] Sok\n- \[x\] Woda/i);
   await checklist.context().close();
   console.log('PASS symbol shortcuts and reversal, Polish typography, divider reversal, line selection, wrapping, paste over text, task shortcuts, code search, Alt-drag, IME composition and tap below end');
 };

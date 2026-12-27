@@ -1,5 +1,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
+export const folderLock = 'notes-markdown-folder';
+
 export type Entry = { name: string; directory: boolean; size?: number; modified?: number };
 export interface Folder {
   list(directory: string, create?: boolean): Promise<Entry[]>;

@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { FolderOpen, RefreshCw, Unplug } from 'lucide-react';
-import { chooseFolder, forgetFolder, openFolder, supportsFolders } from './folderAccess';
-import { syncFolder } from './markdownFolder';
+import { chooseFolder, folderLock, forgetFolder, openFolder, supportsFolders } from './folderAccess';
 import { readRegistry, registryKey } from './notebooks';
 import { sync } from './sync';
 import { Button } from './ui';
@@ -13,7 +12,6 @@ type Controls = {
   connect: () => void; disconnect: () => void; scan: () => void;
 };
 const Context = createContext<Controls | null>(null);
-const lock = 'notes-markdown-folder';
 const signal = 'notes-folder-settings';
 
 export function MarkdownWorkspace({ children }: { children: ReactNode }) {
@@ -39,11 +37,13 @@ export function MarkdownWorkspace({ children }: { children: ReactNode }) {
       busy = true;
       if (manual) { setStatus('busy'); setConflicts(false); }
       try {
-        await navigator.locks.request(lock, async () => {
+        await navigator.locks.request(folderLock, async () => {
           if (!live) return;
           const root = await openFolder();
           connected = !!root;
           if (!root) { setStatus('off'); return; }
+          // Only a connected folder needs the YAML parser and asset writer.
+          const { syncFolder } = await import('./markdownFolder');
           const { notebooks, activeId } = readRegistry();
           const pollRemote = Date.now() - lastRemote > 60000;
           if (pollRemote) lastRemote = Date.now();
@@ -103,7 +103,7 @@ export function MarkdownWorkspace({ children }: { children: ReactNode }) {
       if (connect) {
         if (!await chooseFolder()) { setStatus(previous); return; }
       } else {
-        await navigator.locks.request(lock, forgetFolder);
+        await navigator.locks.request(folderLock, forgetFolder);
       }
       localStorage.setItem(signal, crypto.randomUUID());
       run.current();

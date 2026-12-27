@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
 import { closeHistory } from '@milkdown/kit/prose/history';
 import type { Ctx } from '@milkdown/kit/ctx';
-import { parserCtx } from '@milkdown/kit/core';
+import { parserCtx, sourceParserCtx, markdownSourceKey } from '@milkdown/kit/core';
 import { trailingConfig } from '@milkdown/kit/plugin/trailing';
 import { Fragment, type Node } from '@milkdown/kit/prose/model';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
@@ -67,18 +67,50 @@ export function LiveUsers({ view, note }: { view?: EditorView; note: string }) {
   </div>;
 }
 
+// Two insertions surrounding a locally edited block must not replace the
+// untouched block in between. Match only unique, identical blocks in order.
+function structuralAnchors(before: Node, after: Node) {
+  const start = { from: 0, to: 0, size: 0 };
+  if (before.childCount === after.childCount &&
+      before.content.content.every((node, i) => node.type === after.child(i).type)) return [start];
+  function unique(doc: Node) {
+    const blocks = new Map<string, { node: Node; at: number } | null>();
+    doc.forEach((node, at) => {
+      const key = node.type.name + ':' + node.textContent;
+      blocks.set(key, blocks.has(key) ? null : { node, at });
+    });
+    return blocks;
+  }
+  const incoming = unique(after);
+  const anchors = [{ ...start }];
+  for (const [key, a] of unique(before)) {
+    const b = incoming.get(key);
+    if (!a || !b || !a.node.eq(b.node)) continue;
+    const last = anchors[anchors.length - 1]!;
+    if (b.at < last.to + last.size) return [start]; // Reordered blocks.
+    if (a.at === last.from + last.size && b.at === last.to + last.size) last.size += a.node.nodeSize;
+    else anchors.push({ from: a.at, to: b.at, size: a.node.nodeSize });
+    // Avoid repeatedly slicing a large document on a wholesale rewrite.
+    if (anchors.length > 128) return [start];
+  }
+  return anchors;
+}
+
 // Use a mapped transaction so the selection and local undo history survive a
 // remote keystroke. Replacing the whole editor would also dismiss the IME.
 export function patchDocument(view: EditorView, markdown: string, previous: string, ctx: Ctx) {
   const { doc } = view.state;
   const trailing = ctx.get(trailingConfig.key);
-  function parse(value: string) {
-    const parsed = ctx.get(parserCtx)(value);
+  function withTrailing(parsed: Node) {
     return trailing.shouldAppend(parsed.lastChild, view.state)
       ? parsed.copy(parsed.content.append(Fragment.from(trailing.getNode(view.state)))) : parsed;
   }
-  let next = parse(markdown);
-  if (doc.eq(next)) return;
+  const parsed = ctx.get(sourceParserCtx)(markdown);
+  let next = withTrailing(parsed.doc);
+  function sourceOnly() {
+    view.dispatch(view.state.tr.setMeta(markdownSourceKey, { source: parsed.source }).setMeta('addToHistory', false));
+  }
+  if (doc.eq(next)) return sourceOnly();
   // Markdown normalizes partially typed syntax, leading/trailing spaces and
   // empty lines. Retain the actual editable nodes for unchanged source blocks.
   // Otherwise an incoming edit elsewhere can eat the space just typed.
@@ -91,10 +123,10 @@ export function patchDocument(view: EditorView, markdown: string, previous: stri
       const children = incoming.content.content.map((child, i) => reuse(current.child(i), old.child(i), child));
       return incoming.copy(Fragment.fromArray(children));
     }
-    const before = parse(previous);
+    const before = withTrailing(ctx.get(parserCtx)(previous));
     if (!before.eq(doc)) next = reuse(doc, before, next);
   }
-  if (doc.eq(next)) return;
+  if (doc.eq(next)) return sourceOnly();
   let tr = view.state.tr;
   // Work backwards through matching blocks. Separate edits on either side
   // of the caret must not turn everything between them into a replacement.
@@ -117,7 +149,16 @@ export function patchDocument(view: EditorView, markdown: string, previous: stri
     const overlap = Math.max(0, start - Math.min(finish.a, finish.b));
     tr.replace(offset + start, offset + finish.a + overlap, after.slice(start, finish.b + overlap));
   }
-  patch(doc, next, 0);
+  let end = doc.content.size, nextEnd = next.content.size;
+  for (const { from, to, size } of structuralAnchors(doc, next).reverse()) {
+    if (from + size !== end || to + size !== nextEnd)
+      patch(doc.cut(from + size, end), next.cut(to + size, nextEnd), from + size);
+    end = from;
+    nextEnd = to;
+  }
   if (!tr.doc.eq(next)) tr = view.state.tr.replaceWith(0, doc.content.size, next.content);
   view.dispatch(closeHistory(tr).setMeta('addToHistory', false));
+  // Milkdown keeps the old source as an undo candidate on doc changes.
+  // This patch is remote, so bind the accepted source to the resulting nodes.
+  sourceOnly();
 }

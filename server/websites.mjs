@@ -19,7 +19,7 @@ export function websites(db, useStore, transaction) {
   const find = db.prepare(`SELECT * FROM websites WHERE notebook_id=? AND (parent_id=? OR
     EXISTS (SELECT 1 FROM json_each(mapping, '$.pages') WHERE json_extract(value, '$.noteId')=?))`);
   const byCode = db.prepare('SELECT * FROM websites WHERE code=?');
-  const forBook = db.prepare(`SELECT * FROM websites WHERE notebook_id=? AND
+  const forBook = db.prepare(`SELECT parent_id, code FROM websites WHERE notebook_id=? AND
     (automatic=1 OR json_extract(mapping, '$.kind')='blog')`);
   const blogRoot = db.prepare(`SELECT * FROM websites WHERE notebook_id=? AND parent_id=? AND json_extract(mapping, '$.kind')='blog'`);
   const due = db.prepare('SELECT * FROM websites WHERE ready_at<=?');
@@ -27,7 +27,7 @@ export function websites(db, useStore, transaction) {
   const remove = db.prepare('DELETE FROM websites WHERE code=?');
   const update = db.prepare(`UPDATE websites SET automatic=?,published=?,published_at=?,candidate=?,ready_at=? WHERE code=?`);
 
-  function refresh(store, row, action) {
+  function refresh(store, row, action, background = false) {
     const mapping = JSON.parse(row.mapping);
     const blog = mapping.kind === 'blog';
     const now = Date.now();
@@ -65,6 +65,7 @@ export function websites(db, useStore, transaction) {
     if (candidate !== row.candidate || readyAt !== row.ready_at || automatic !== !!row.automatic || published !== row.published) {
       update.run(Number(automatic), published, updatedAt, candidate, readyAt, row.code);
     }
+    if (background) return;
     const records = !hidden && published ? JSON.parse(published) : undefined;
     const payload = blog ? { posts: records?.map(record => record.post) } : { pages: records };
     return {
@@ -122,8 +123,28 @@ export function websites(db, useStore, transaction) {
       });
     },
     // Re-read committed rows, never publish an incoming delta or a conflict copy.
-    synced(book, store) {
-      for (const row of forBook.all(book.id)) refresh(store, row);
+    synced(book, store, committed) {
+      const sites = forBook.all(book.id);
+      if (!sites.length) return;
+      // Only direct children feed the website, but moving a page out or
+      // archiving any ancestor can withdraw content immediately.
+      const parents = new Set();
+      if (committed) for (const { note, previousParentId } of committed.values()) {
+        if (previousParentId) parents.add(previousParentId);
+        if (note?.parentId) parents.add(note.parentId);
+      }
+      function affected(root) {
+        if (!committed || parents.has(root)) return true;
+        const visited = new Set();
+        for (let id = root; id && !visited.has(id); id = store.parentId(id)) {
+          if (committed.has(id)) return true;
+          visited.add(id);
+        }
+        return false;
+      }
+      for (const site of sites) {
+        if (affected(site.parent_id)) refresh(store, byCode.get(site.code), undefined, true);
+      }
     },
     publishDue() {
       for (const row of due.all(Date.now())) observe(row);

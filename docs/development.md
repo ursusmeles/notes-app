@@ -37,8 +37,10 @@ To use the existing Notes HTTP listener, put the public demo build in `dist-demo
 | `npm run test:live` | After building, test the WebSocket server and two separate Chromium profiles on loopback |
 | `npm run test:browser` | All Chromium scenarios |
 | `npm run test:browser -- spacing layouts` | Only the named scenarios |
+| `npm run test:performance` | After building, measure [startup and long-note typing](performance.md) |
+| `node scripts/serverPerformance.mjs` | Time an edit and a second device reading it from a disposable SQLite server |
 
-Install Chromium once with `npx playwright install chromium` or set `NOTES_CHROME` to an existing Chromium executable. The [browser runner](../scripts/browser-tests.cjs) starts Vite on loopback and uses disposable profiles, synthetic notebooks and blocked external requests. Use the [scenario map](../AGENTS.md#find-a-change-and-its-tests) and check the output for the expected cases. An unmatched name can skip every test.
+Install Chromium once with `npx playwright install chromium` or set `NOTES_CHROME` to an existing Chromium executable. The [browser runner](../scripts/browser-tests.cjs) starts Vite on loopback and uses disposable profiles, synthetic notebooks and blocked external requests. Use the [scenario map](../AGENTS.md#find-a-change-and-its-tests) and check the output for the expected cases. The runner discovers files ending in `.browser.cjs` and fails on unknown names.
 
 ```sh
 NOTES_PREVIEWS=artifacts/previews npm run test:browser -- layouts linked

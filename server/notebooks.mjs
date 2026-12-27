@@ -99,11 +99,20 @@ export function openNotebooks(directory, legacy) {
     insertDevice.run(id, notebook, name, digest(key), now, now);
     return id;
   }
-  function useStore(notebook, task) {
-    if (notebook.id === legacyId) return task(legacy);
-    const store = openStore(join(storage, notebook.id + '.sqlite'), notebook.id);
-    try { return task(store); }
-    finally { store.close(); }
+  // Keep the SQLite connection and prepared statements warm between
+  // keystrokes. Credentials are still checked separately for each request.
+  const stores = new Map();
+  function useStore({ id }, task) {
+    if (id === legacyId) return task(legacy);
+    const store = stores.get(id) ?? openStore(join(storage, id + '.sqlite'), id);
+    stores.delete(id);
+    stores.set(id, store);
+    if (stores.size > 8) {
+      const oldest = stores.keys().next().value;
+      stores.get(oldest).close();
+      stores.delete(oldest);
+    }
+    return task(store);
   }
   return {
     shares: noteShares(db, seed, useStore, transaction),
@@ -207,6 +216,10 @@ export function openNotebooks(directory, legacy) {
       });
     },
     useStore,
-    close: () => db.close(),
+    close() {
+      for (const store of stores.values()) store.close();
+      stores.clear();
+      db.close();
+    },
   };
 }

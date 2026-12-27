@@ -128,6 +128,17 @@ const mountedBlocks = new WeakMap<ProseNode, HTMLElement>();
 
 export function readChildLayoutView(editor: EditorView): ChildLayoutView {
   const { doc } = editor.state;
+  let blocks: BodyBlock[] | undefined;
+  return { editor, doc, get blocks() {
+    // Resolve the drag targets only during pointer interactions, never while
+    // typing. A view from an earlier frame no longer owns these DOM offsets.
+    if (editor.isDestroyed || editor.state.doc !== doc) return [];
+    return blocks ??= mountedBodyBlocks(editor);
+  } };
+}
+
+function mountedBodyBlocks(editor: EditorView) {
+  const { doc } = editor.state;
   const blocks: BodyBlock[] = [];
   doc.descendants((block, at, parent, index) => {
     if (block.isInline || block.type.name === layoutType ||
@@ -143,7 +154,7 @@ export function readChildLayoutView(editor: EditorView): ChildLayoutView {
     }
     if (block.isTextblock) return false;
   });
-  return { editor, doc, blocks };
+  return blocks;
 }
 
 function updateLayout(tr: Transaction, editor: EditorView, rows: ChildRow[]) {

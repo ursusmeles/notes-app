@@ -1,3 +1,4 @@
+import { markdownSourceKey } from '@milkdown/kit/core';
 import { history, undo, redo, undoDepth, redoDepth, closeHistory } from '@milkdown/kit/prose/history';
 import { EditorState } from '@milkdown/kit/prose/state';
 import { Step } from '@milkdown/kit/prose/transform';
@@ -48,7 +49,13 @@ export function restoreUndo(key:string, markdown:string, view:EditorView) {
     const future = changes(saved.state,redo);
     for (const steps of future) replay(steps,true);
     for (let i=0; i<future.length; i++) undo(state,tr => {state=state.apply(tr);});
-    if (state.doc.eq(current)) view.updateState(state.apply(closeHistory(state.tr)).reconfigure({plugins}));
+    if (!state.doc.eq(current)) return;
+    // Rebinding steps builds fresh nodes. Retain the file's source offsets
+    // and original Markdown when restoring the undo stack for this note.
+    const source = markdownSourceKey.getState(view.state)?.current;
+    state = state.apply(closeHistory(state.tr)).reconfigure({plugins});
+    if (source) state = state.apply(state.tr.setMeta(markdownSourceKey, { source }).setMeta('addToHistory', false));
+    view.updateState(state);
   } catch {
     // Invalidated history may be discarded, never the newly loaded document.
   }

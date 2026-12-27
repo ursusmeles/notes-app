@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { closestCenter, DndContext, DragOverlay } from '@dnd-kit/core';
 import { useReorderableRow, useRowReordering } from './useRowReordering';
 import { useLanding } from './useLanding';
@@ -11,33 +11,62 @@ import { Button, SidebarButton } from './ui';
 import { changeMarkdown, notebookStorageKey, reviseDatabaseNote } from './notes';
 import { t } from './language';
 
-type Row = Pick<Task,'label'|'checked'> & {note:Note; index?:number; property?:Property; offset?: number};
-function collect(notes:Note[], entries:Map<string,Entry>) {
-  const groups = new Map<Note,Row[]>();
-  const children = new Map<string,Note[]>();
+type Row = Task | (Pick<Task,'label'|'checked'> & {note: Note; property: Property});
+type Actions = { open: (note: Note, index?: number) => void; check: (source: Note, task: Row) => Promise<void> };
+
+// Database tasks depend only on the note headers. Don't parse every entry
+// again when a batch of unrelated Markdown search results arrives.
+function databaseTasks(notes: Note[]) {
+  const groups = new Map<string, Row[]>();
+  const properties = new Map<string, Property>();
+  const values = new Map<string, ReturnType<typeof readDatabaseData>['values']>();
   for (const note of notes) {
-    if (!note.parentId) continue;
-    if (!children.has(note.parentId)) children.set(note.parentId,[]);
-    children.get(note.parentId)!.push(note);
-  }
-  for (const note of notes) {
-    const config = readDatabaseData(note).config;
-    if (!config?.enabled) {
-      const entry = entries.get(note.id);
-      if (entry?.updatedAt === note.updatedAt && entry.tasks?.length)
-        groups.set(note,entry.tasks.map((task,index) => ({...task,index,note})));
-      continue;
-    }
+    if (!note.databaseData) continue;
+    const data = readDatabaseData(note);
+    if (data.values) values.set(note.id, data.values);
+    const config = data.config;
+    if (!config?.enabled) continue;
+    groups.set(note.id, []);
     const list = config.views.find(v => v.type === 'list');
     const property = list && listCheckbox(list, config.properties);
-    if (!property) continue;
-    const rows = children.get(note.id)?.map(child => ({
-      note: child, label: noteTitle(child), checked: readDatabaseData(child).values?.[property.id] === true, property,
-    }));
-    if (rows?.length) groups.set(note,rows);
+    if (property) properties.set(note.id, property);
   }
-  return [...groups];
+  if (properties.size) for (const child of notes) {
+    if (!child.parentId) continue;
+    const property = properties.get(child.parentId);
+    if (property) groups.get(child.parentId)!.push({
+      note: child, label: noteTitle(child), checked: values.get(child.id)?.[property.id] === true, property,
+    });
+  }
+  return groups;
 }
+
+// Keep each group's controls independent. A checkbox write or drag elsewhere
+// should not rebuild or disable hundreds of unrelated rows.
+const TaskRows = memo(function TaskRows({ source, tasks, showDone, actions }: {
+  source: Note; tasks: Row[]; showDone: boolean; actions: RefObject<Actions>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const pending: ReactNode[] = [], done: ReactNode[] = [];
+  async function check(task: Row) {
+    if (saving) return;
+    setSaving(true);
+    try { await actions.current.check(source, task); }
+    finally { setSaving(false); }
+  }
+  tasks.forEach((task, index) => {
+    if (task.checked && !showDone) return;
+    const child = 'note' in task ? task.note : undefined;
+    (task.checked ? done : pending).push(
+      <div className="task-row" key={child?.id ?? index} data-done={task.checked || undefined}>
+        <label><input type="checkbox" checked={task.checked} aria-label={task.label || t("Zrobione")}
+          disabled={saving} onChange={() => void check(task)}/></label>
+        <Button onClick={() => actions.current.open(child ?? source, child ? undefined : index)}>
+          {task.label || t("Bez tytułu")}</Button>
+      </div>);
+  });
+  return <>{pending}{done}</>;
+});
 
 // Keep ids that are temporarily absent while indexing, filtering or completing a group.
 function readLayout(key: string) {
@@ -90,22 +119,25 @@ export function AllTasks({notebook,notes,entries,version,tabs,open,sidebar,expan
     try { localStorage.setItem(layoutKey, JSON.stringify({order:nextOrder, collapsed:[...nextCollapsed]})); }
     catch { /* Still usable until the next visit when storage is full. */ }
   }
-  const [saving,setSaving] = useState(false);
   const [failed,setFailed] = useState(false);
-  const groups = useMemo(() => collect(notes,entries),[notes,version,entries]);
+  const databases = useMemo(() => databaseTasks(notes), [notes]);
   const {visible, remaining, completed} = useMemo(() => {
     let remaining = 0, completed = 0;
-    const visible = groups.flatMap(([note,rows]) => {
-      const pending = rows.filter(task => !task.checked);
-      remaining += pending.length;
-      completed += rows.length - pending.length;
-      const tasks = showDone ? [...pending, ...rows.filter(task => task.checked)] : pending;
-      return tasks.length ? [{note, tasks}] : [];
-    });
+    const visible: { note: Note; tasks: Row[]; count: number }[] = [];
+    for (const note of notes) {
+      const entry = entries.get(note.id);
+      const tasks = databases.get(note.id) ?? (entry?.updatedAt === note.updatedAt ? entry.tasks : undefined);
+      if (!tasks?.length) continue;
+      const pending = tasks.reduce((count, task) => count + Number(!task.checked), 0);
+      remaining += pending;
+      completed += tasks.length - pending;
+      const count = showDone ? tasks.length : pending;
+      if (count) visible.push({ note, tasks, count });
+    }
     const ranks = new Map(order.map((id,i) => [id,i]));
     visible.sort((a,b) => (ranks.get(a.note.id) ?? order.length) - (ranks.get(b.note.id) ?? order.length));
     return {visible, remaining, completed};
-  }, [groups, showDone, order]);
+  }, [notes, entries, version, databases, showDone, order]);
   const ids = visible.map(group => group.note.id);
   const sensors = useRowReordering(ids,225);
   const draggedIndex = draggedId ? ids.indexOf(draggedId) : -1;
@@ -132,23 +164,24 @@ export function AllTasks({notebook,notes,entries,version,tabs,open,sidebar,expan
     }
     saveLayout(order,next);
   }
-  async function check({note,offset,checked,property}: Row) {
-    if (saving) return;
-    setSaving(true);
+  const actions = useRef<Actions>({ open, check });
+  actions.current = { open, check };
+  async function check(source: Note, task: Row) {
+    const { checked } = task;
     setFailed(false);
     try {
-      if (property) update(await reviseDatabaseNote(notebook,note.id,current => {
-        if (current.parentId !== note.parentId) throw new Error('Task moved');
-        return setCellValue(current,property,!checked);
+      if ('property' in task) update(await reviseDatabaseNote(notebook,task.note.id,current => {
+        if (current.parentId !== task.note.parentId) throw new Error('Task moved');
+        return setCellValue(current,task.property,!checked);
       }));
-      else update(await changeMarkdown(notebook,note.id,current => {
-        if (current.updatedAt !== note.updatedAt || offset === undefined ||
+      else update(await changeMarkdown(notebook,source.id,current => {
+        const { offset } = task;
+        if (current.updatedAt !== source.updatedAt ||
             current.markdown.slice(offset-1,offset+2).toLowerCase() !== (checked ? '[x]' : '[ ]'))
           throw new Error('Stale task');
         return {...current,markdown:current.markdown.slice(0,offset)+(checked?' ':'x')+current.markdown.slice(offset+1)};
       }));
     } catch { setFailed(true); }
-    finally { setSaving(false); }
   }
   return <main className="screen tasks-screen">{tabs}
     <header className="editor-nav"><div className="editor-nav-inner">
@@ -183,15 +216,11 @@ export function AllTasks({notebook,notes,entries,version,tabs,open,sidebar,expan
             onDragOver:({over})=>{ const item=visible.find(v=>v.note.id===over?.id); return item && noteTitle(item.note); },
             onDragEnd:()=>t("Zakończono przenoszenie notatki."), onDragCancel:()=>t("Anulowano przenoszenie notatki."),
           }}}>
-        {visible.map(({note,tasks},index) => {
+        {visible.map(({note,tasks,count},index) => {
           const closed = collapsed.has(note.id);
-          return <TaskGroup key={note.id} note={note} count={tasks.length} closed={closed} movable={ids.length>1}
+          return <TaskGroup key={note.id} note={note} count={count} closed={closed} movable={ids.length>1}
             edge={index < draggedIndex ? 'before' : 'after'} toggle={() => toggleGroup(note.id)} open={() => open(note)}>
-            {!closed && tasks.map(task => <div className="task-row" key={task.note.id + '-' + task.index} data-done={task.checked || undefined}>
-              <label><input type="checkbox" checked={task.checked} aria-label={task.label || t("Zrobione")}
-                disabled={saving} onChange={() => void check(task)}/></label>
-              <Button onClick={() => open(task.note,task.index)}>{task.label || t("Bez tytułu")}</Button>
-            </div>)}
+            {!closed && <TaskRows source={note} tasks={tasks} showDone={showDone} actions={actions}/>}
           </TaskGroup>;
         })}
         <DragOverlay dropAnimation={landing.land}>{dragged && <div className="task-preview" aria-hidden="true">

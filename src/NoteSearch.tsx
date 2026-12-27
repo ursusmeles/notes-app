@@ -1,4 +1,4 @@
-import { rankNotes, type Page } from './rankNotes';
+import { prepareHeaders, rankNotes, type Page } from './rankNotes';
 import { cleanText } from './searchText';
 import { currentLanguage, t } from './language';
 import { ArrowUpRight, Search, Terminal, X } from 'lucide-react';
@@ -65,14 +65,20 @@ function SearchContents({ commands, commandMode, quick, restore, index, archiveI
     id: note.id, title: cleanText(noteTitle(note)), updatedAt: note.updatedAt,
   })), [library, language]);
   const [page, setPage] = useState<Page & { query: string; version: number }>();
-  useEffect(() => { index.thread?.postMessage({ headers }); }, [headers, index.thread]);
+  // Quick switch only needs titles. It can start immediately, including while
+  // a cold worker is still opening its body cache.
+  const localHeaders = useMemo(() => quick || index.thread === null ? prepareHeaders(headers) : [],
+    [headers, quick, index.thread]);
+  const quickPage = useMemo(() => quick && query && !palette ? rankNotes(localHeaders, query, null, limit) : undefined,
+    [quick, query, palette, localHeaders, limit]);
+  useEffect(() => { if (!quick) index.thread?.postMessage({ headers }); }, [headers, index.thread, quick]);
   useEffect(() => {
     if (!searching) return;
     const thread = index.thread;
     const version = index.version;
     if (thread === undefined) return;
     if (!thread) {
-      setPage({ query: searching, version, ...rankNotes(headers, searching, index.entries, limit) });
+      setPage({ query: searching, version, ...rankNotes(localHeaders, searching, index.entries, limit) });
       return;
     }
     const request = String(++querySequence);
@@ -82,25 +88,22 @@ function SearchContents({ commands, commandMode, quick, restore, index, archiveI
     thread.addEventListener('message', receive);
     thread.postMessage({ request, query: searching, limit });
     return () => thread.removeEventListener('message', receive);
-  }, [headers, index.thread, index.version, searching, limit]);
+  }, [headers, localHeaders, index.thread, index.version, searching, limit]);
   const pending = !!searching && (page?.query !== searching || page.version !== index.version);
-  const hits = page?.query === searching ? page : undefined;
+  const hits = quickPage ?? (page?.query === searching ? page : undefined);
   const results = useMemo(() => {
-    if (quick && query && !palette) return library.filter(n => searchQuery(noteTitle(n)).includes(query))
-      .sort((a,b) => Number(searchQuery(noteTitle(b)).startsWith(query))-Number(searchQuery(noteTitle(a)).startsWith(query)) || b.updatedAt-a.updatedAt)
-      .map(note => ({note,title:noteTitle(note),location:'',excerpt:''}));
-    const matches = searching ? (hits?.hits ?? []).flatMap(hit => {
+    const matches = searching || quickPage ? (hits?.hits ?? []).flatMap(hit => {
       const note = byId.get(hit.id);
       return note ? [{note, title: hit.title, excerpt: hit.excerpt, repeated: hit.repeated}] : [];
-    }) : recentSearchResults(library, recentIds, index.entries).map(item => ({...item, repeated: false}));
+    }) : recentSearchResults(byId, recentIds, index.entries).map(item => ({...item, repeated: false}));
     return matches.map(hit => {
       const parent = byId.get(hit.note.parentId ?? '');
-      const duplicate = hit.repeated || (!searching && matches.some(other => other !== hit && other.title === hit.title));
+      const duplicate = hit.repeated || (!searching && !quickPage && matches.some(other => other !== hit && other.title === hit.title));
       const location = [archiveIds.has(hit.note.id) && t("Archiwum"), duplicate && (parent ? noteTitle(parent) : 'Notes')]
         .filter(Boolean).join(' / ');
       return { ...hit, location };
     });
-  }, [library, byId, quick, query, palette, searching, hits, recentIds, language, index.version, archiveIds]);
+  }, [byId, quickPage, searching, hits, recentIds, language, index.version, archiveIds]);
   const total = hits?.total ?? results.length;
   const restored = useRef(false);
   useLayoutEffect(() => {

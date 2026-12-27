@@ -192,12 +192,14 @@ if (command) {
         const payload = await jsonBody(req, 16 * 1024 * 1024);
         if (notebooks.authorize(token)?.id !== notebook.id) return reply(401);
         const result = notebooks.useStore(notebook, db => {
-          const before = db.info().revision;
+          const committed = new Map();
           const clientId = delta && typeof payload?.clientId === 'string' && /^[a-f0-9-]{36}$/.test(payload.clientId)
             ? createHash('sha256').update(token + ':' + payload.clientId).digest('hex') : undefined;
-          const synced = db.sync(payload, req.url !== '/api/sync', coverSync, delta, clientId);
-          if (synced && synced.revision !== before) notify(notebook.id, synced.revision, token, payload.clientId);
-          if (payload.changes.length) publish(() => notebooks.websites.synced(notebook, db));
+          const synced = db.sync(payload, req.url !== '/api/sync', coverSync, delta, clientId, committed);
+          if (committed.size) {
+            notify(notebook.id, synced.revision, token, payload.clientId);
+            publish(() => notebooks.websites.synced(notebook, db, committed));
+          }
           return synced;
         });
         return result ? reply(200, result) : reply(204);

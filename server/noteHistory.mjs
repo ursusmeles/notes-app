@@ -14,7 +14,11 @@ export function noteHistory(db) {
       first_rev INTEGER NOT NULL, last_rev INTEGER NOT NULL, visible INTEGER NOT NULL DEFAULT 1,
       UNIQUE(entry,hash)
     );
-    CREATE INDEX IF NOT EXISTS versions_by_entry ON note_versions(entry,seq);
+    -- Retention runs on every autosave. Read only the small index records,
+    -- never the overflow pages of every retained Markdown body.
+    CREATE INDEX IF NOT EXISTS versions_for_retention
+      ON note_versions(entry,seq,saved_at,bytes,first_rev,last_rev,visible);
+    DROP INDEX IF EXISTS versions_by_entry;
     CREATE TABLE IF NOT EXISTS sync_cursors (
       seq INTEGER PRIMARY KEY, device TEXT NOT NULL UNIQUE, confirmed INTEGER NOT NULL, offered INTEGER NOT NULL
     );
@@ -110,11 +114,11 @@ export function noteHistory(db) {
     },
     receipt: submission => lookup.get(submission),
     latest: series => latest.get(series),
-    acknowledge({ id, series, submission, status, fork, forkHash, note, hash }) {
-      const source = status === 'merged' ? JSON.stringify(note) : null;
+    acknowledge({ id, series, submission, status, fork, forkHash, updatedAt, incoming }) {
+      const source = status === 'merged' ? incoming.body : null;
       const body = source && Buffer.byteLength(source) <= 1024 * 1024 ? source : null;
-      record.run(id, series, submission, status, fork ?? null, forkHash ?? null, note?.updatedAt ?? null,
-        fork ? null : hash, body);
+      record.run(id, series, submission, status, fork ?? null, forkHash ?? null, updatedAt ?? null,
+        fork ? null : incoming.hash, body);
       if (body) trimSources.run(id);
       expire.run(id, id);
     },

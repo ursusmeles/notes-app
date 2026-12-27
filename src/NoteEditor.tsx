@@ -1,4 +1,4 @@
-import { mergeText } from '../shared/mergeNotes.mjs';
+import { editorMarkdown, largeMarkdownLength } from './editorMarkdown';
 import { LiveUsers, liveDecorations, patchDocument } from './liveEditor';
 import { showSelection } from './live';
 import { blockShortcuts, blockSelectionShortcut, taskPress, undoShortcut } from './editorInput';
@@ -27,9 +27,8 @@ import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip';
 import { listItem } from '@milkdown/crepe/feature/list-item';
 import { placeholder, placeholderConfig } from '@milkdown/crepe/feature/placeholder';
 import { linkTooltipConfig } from '@milkdown/kit/component/link-tooltip';
-import { serializerCtx, editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
+import { editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
-import { listenerConfigCtx, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { typography, wrapSelection } from './typing';
 import { insertHrInputRule, wrapInOrderedListInputRule } from '@milkdown/kit/preset/commonmark';
 import { Selection, type EditorState } from '@milkdown/kit/prose/state';
@@ -83,7 +82,7 @@ export type NoteEditorHandle = {
   leave: (onSaved: (note: Note) => void | Promise<void>) => Promise<boolean>;
   getDraft: () => Note;
   canReceive: (previous: Note) => boolean;
-  receive: (note: Note) => boolean | 'busy';
+  receive: (note: Note) => boolean;
 };
 
 type EditorProps = {
@@ -173,32 +172,10 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
   const actionsId = useId();
   const keyboardFocus = useRef<HTMLTextAreaElement>(null);
   const editor = useRef<CrepeBuilder | null>(null);
-  const original = useRef<{ doc: EditorState['doc']; markdown: string; normalized?: string }>(undefined);
-  function editedMarkdown(markdown: string) {
-    const source = original.current;
-    const instance = editor.current;
-    if (!source || !instance || !source.markdown.includes(' \n')) return markdown;
-    // A remote author may be between words. The Markdown parser strips
-    // trailing spaces. Don't submit that normalization as our own edit when
-    // typing in a different paragraph.
-    source.normalized ??= instance.editor.action(ctx => ctx.get(serializerCtx)(source.doc));
-    if (source.normalized === source.markdown) return markdown;
-    const old = source.normalized.split('\n'), raw = source.markdown.split('\n'), changed = markdown.split('\n');
-    if (old.length === raw.length && changed.length === old.length) {
-      return changed.map((line, i) => line === old[i] && raw[i]!.endsWith(' ') && raw[i]!.trimEnd() === line
-        ? raw[i]! : line).join('\n');
-    }
-    return mergeText(source.normalized, markdown, source.markdown) ?? markdown;
-  }
+  const markdownReader = useRef<ReturnType<typeof editorMarkdown>>(undefined);
   function currentMarkdown() {
-    const instance = editor.current;
-    const source = original.current;
-    if (!instance) return draft.current.markdown;
-    // Selection-only changes keep the same immutable ProseMirror document.
-    // Avoid serializing a whole untouched note just to open a link or search.
-    if (source && source.markdown === draft.current.markdown &&
-        instance.editor.action(ctx => ctx.get(editorViewCtx).state.doc) === source.doc) return source.markdown;
-    return editedMarkdown(instance.getMarkdown());
+    return editor.current?.editor.action(ctx => markdownReader.current?.(ctx, ctx.get(editorViewCtx).state))
+      ?? draft.current.markdown;
   }
   const isDesktop = useRef(desktop);
   isDesktop.current = desktop;
@@ -407,14 +384,13 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
 
     const extracted = extractionHistory((child,create) => {
       if (!active) return;
-      onMarkdown.current({markdown:editedMarkdown(instance.getMarkdown())});
+      onMarkdown.current({ markdown: currentMarkdown() });
       void pendingWrite.current.then(async saved => { if (saved) await onExtraction(child,create); })
         .catch(() => setCopyState(t("Nie udało się zmienić podnotatki.")));
     });
     instance.editor.use(liveDecorations).use(extracted).use(toggleHeadingPlugins).use(childNoteLayoutPlugins).use(richLinkPlugins).use(labelledLinkIcons).use(taskListShortcut).use(typography).use(blockShortcuts)
       .use(codeBlockPlugins).use(imageBlockPlugins).use(writingBlockPlugins).use(editingPlugins).use(calloutPlugins).use(pageLinkPlugins).use(linkedViewPlugins).use(desktopBlockSelection).config((ctx) => {
       media.configure(ctx);
-      ctx.set(listenerConfigCtx, { debounce: 36 });
       ctx.set(linkedViewCtx.key, (item,remove) => {
         if (!active) return;
         setLinkedViews(items=>remove ? items.filter(i=>i.key!==item.key)
@@ -507,8 +483,19 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
 
     container.addEventListener('click', openLink, true);
     let frame = 0;
+    const large = initialMarkdown.length > largeMarkdownLength;
+    let pending = 0;
     let checkpoint = 0;
-    const flush = () => editor.current?.editor.action(ctx => ctx.get(listenerCtx).flush());
+    // Use the current document, including edits that return to the last
+    // local value after a nonhistorical remote patch. Milkdown's updated
+    // listener skips those because it did not observe the intervening edit.
+    function flush() {
+      clearTimeout(pending);
+      clearTimeout(checkpoint);
+      pending = checkpoint = 0;
+      if (active && !database && editor.current === instance)
+        onMarkdown.current({ markdown: currentMarkdown() });
+    }
     container.addEventListener('compositionend', flushAfterComposition);
     function flushAfterComposition() { queueMicrotask(flush); }
     function updateStyle(selection: Selection) {
@@ -517,10 +504,14 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
       setHeadingStyle((previous) => previous?.level === style?.level && previous?.toggle === style?.toggle ? previous : style);
     }
     instance.on((listener) => {
-      listener.stateUpdated((ctx, state) => {
+      listener.stateUpdated((ctx, state, previous) => {
         if (!active) return;
-        // Bound the delay even when input is faster than the Markdown debounce.
-        if (!checkpoint) checkpoint = window.setTimeout(() => { checkpoint = 0; flush(); }, 180);
+        if (previous.doc !== state.doc) {
+          clearTimeout(pending);
+          pending = window.setTimeout(flush, large ? 120 : 36);
+          // Keep writes bounded even when typing continuously.
+          if (!checkpoint) checkpoint = window.setTimeout(flush, large ? 360 : 180);
+        }
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           if (!active) return;
@@ -535,10 +526,6 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
           setPageTrigger(previous => previous?.from === next?.from && previous?.to === next?.to &&
             previous?.query === next?.query ? previous : next);
         });
-      });
-      listener.markdownUpdated((ctx, markdown) => {
-        if (original.current?.doc === ctx.get(editorViewCtx).state.doc && original.current.markdown === draft.current.markdown) return;
-        if (active) onMarkdown.current({ markdown: editedMarkdown(markdown) });
       });
     });
 
@@ -555,7 +542,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
       instance.editor.action((ctx) => {
         const view = ctx.get(editorViewCtx);
         if (!database) restoreUndo(historyKey, draft.current.markdown, view);
-        original.current = { doc: view.state.doc, markdown: initialMarkdown };
+        markdownReader.current = editorMarkdown(view.state, initialMarkdown);
         const { dom } = view;
         dom.setAttribute('role', 'textbox');
         dom.setAttribute('autocorrect', 'off');
@@ -599,7 +586,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
       container.removeEventListener('compositionend', flushAfterComposition);
       container.removeEventListener('click', openLink, true);
       editor.current = null;
-      original.current = undefined;
+      markdownReader.current = undefined;
       void creation.then(() => instance.destroy()).catch(console.error);
     };
   }, [database, copyDatabase]);
@@ -701,15 +688,32 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
     return ready && !!view && !view.isDestroyed && !view.composing && currentMarkdown() === draft.current.markdown;
   }
   const receiveLatest = useRef<NoteEditorHandle['receive']>(() => false);
+  const retryReceive = useRef(0);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; clearTimeout(retryReceive.current); };
+  }, []);
   receiveLatest.current = (next) => {
-    if (draft.current.id !== next.id) return false;
-    if (!idle()) return 'busy';
+    if (!mounted.current || draft.current.id !== next.id) return false;
+    clearTimeout(retryReceive.current);
+    if (!idle()) {
+      // Composition can start between the sync preflight and its storage
+      // commit. Keep the editor mounted. A newer draft will merge against
+      // storage in the writer, and must never be replaced by this delivery.
+      const candidate = draft.current;
+      const saved = writer.latest();
+      if (!saveError && !editorError) retryReceive.current = window.setTimeout(() => {
+        if (draft.current === candidate && writer.latest() === saved) receiveLatest.current(next);
+      }, 150);
+      return true;
+    }
     if (!database && next.markdown !== draft.current.markdown) {
       try {
         editor.current!.editor.action(ctx => {
           const view = ctx.get(editorViewCtx);
           patchDocument(view, next.markdown, draft.current.markdown, ctx);
-          original.current = { doc: view.state.doc, markdown: next.markdown };
+          markdownReader.current = editorMarkdown(view.state, next.markdown);
         });
       } catch { return false; }
     }
@@ -760,7 +764,7 @@ export function NoteEditor({ entries, indexVersion, recentIds, activeNotes, onMo
     const instance = editor.current;
     if (!instance) { if (database) setCopyDatabase(markdown); return; }
     try {
-      const source = markdown ? instance.getMarkdown() : undefined;
+      const source = markdown ? currentMarkdown() : undefined;
       const string = instance.editor.action(ctx => copyChildLayout(ctx, ctx.get(editorViewCtx).state.doc, childrenNotes, source));
       await Clipboard.write({ string });
       setCopyState(markdown ? t("Skopiowano Markdown.") : t("Skopiowano zwykły tekst."));

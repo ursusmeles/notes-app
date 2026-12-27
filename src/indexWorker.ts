@@ -1,10 +1,10 @@
 import { cachedText, cacheText, type Entry } from './searchCache';
-import { rankNotes, type Header } from './rankNotes';
+import { prepareHeaders, rankNotes, type Header } from './rankNotes';
 import { indexMarkdown } from './indexMarkdown';
 
 const entries = new Map<string, Entry>();
 let notebook = '';
-let headers: Header[] = [];
+let headers: ReturnType<typeof prepareHeaders> = [];
 const preview = (entry: Entry) => ({ ...entry, display: entry.display.slice(0, 130), folded: '' });
 
 type Message = { notebook: string } | { removed: string[] } | { headers: Header[] } |
@@ -23,7 +23,7 @@ self.onmessage = async ({ data }: MessageEvent<Message>) => {
     void cacheText(notebook, [], data.removed);
     return;
   }
-  if ('headers' in data) { headers = data.headers; return; }
+  if ('headers' in data) { headers = prepareHeaders(data.headers); return; }
   if ('request' in data) {
     self.postMessage({ request: data.request, page: rankNotes(headers, data.query, entries, data.limit) });
     return;

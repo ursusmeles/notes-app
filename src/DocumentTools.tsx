@@ -48,8 +48,10 @@ export function NoteOutline({view, headings, noteId, modal, close, report}: Dism
     window.addEventListener('scroll', update, true);
     return () => { cancelAnimationFrame(frame); window.removeEventListener('scroll', update, true); };
   },[headings,view]);
+  // Positions shift on every edit above a heading. Keep these stateless
+  // slots mounted so typing doesn't replace the entire rail and its SVGs.
   const list = <div className="sections-list">{headings.map((h,i) =>
-    <div key={h.at} className="section-item" data-active={active === i || undefined}>
+    <div key={i} className="section-item" data-active={active === i || undefined}>
       <Button onClick={() => { close(); rail.current?.querySelector<HTMLElement>(':focus')?.blur(); jump(view,h.at); }}
         style={{paddingInlineStart: Math.max(0,h.level-1)*12}} title={h.title}>{h.title}</Button>
       <Button aria-label={t("Kopiuj link do nagłówka")} title={t("Kopiuj link do nagłówka")}
@@ -61,7 +63,7 @@ export function NoteOutline({view, headings, noteId, modal, close, report}: Dism
   if (headings.length < 2) return null;
   return <nav className="section-rail" aria-label={t("Spis treści")} ref={rail}>
     <div className="section-ticks" aria-hidden="true">{headings.slice(0,32).map((h,i) =>
-      <i key={h.at} data-active={active===i || undefined} style={{width:Math.max(6,23-h.level*5)}} />)}</div>
+      <i key={i} data-active={active===i || undefined} style={{width:Math.max(6,23-h.level*5)}} />)}</div>
     {list}
   </nav>;
 }

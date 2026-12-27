@@ -5,6 +5,10 @@ import { noteHistory } from './noteHistory.mjs';
 import { mergeConcurrent } from '../shared/mergeConcurrent.mjs';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
+function encode(note) {
+  const body = note === null ? null : JSON.stringify(note);
+  return { body, hash: body === null ? null : digest(body) };
+}
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9-]{1,128}$/.test(id);
 const validBase = hash => hash === null || (typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash));
 
@@ -54,18 +58,24 @@ export function openStore(path, workspaceId = randomUUID()) {
   // Track only the latest revision of each ID, including deleted entries.
   // Existing v1-v3 writers use the same INSERT OR REPLACE statement.
   db.exec(`CREATE TABLE IF NOT EXISTS entry_revisions (id TEXT PRIMARY KEY, rev INTEGER NOT NULL);
-    INSERT OR IGNORE INTO entry_revisions
-      SELECT id, (SELECT revision FROM workspace WHERE id=1) FROM entries
-      WHERE NOT EXISTS (SELECT 1 FROM entry_revisions);
     CREATE INDEX IF NOT EXISTS by_revision ON entry_revisions(rev);
     CREATE TRIGGER IF NOT EXISTS track_entry AFTER INSERT ON entries BEGIN
       INSERT OR REPLACE INTO entry_revisions VALUES (NEW.id, (SELECT revision+1 FROM workspace WHERE id=1));
     END;`);
+  if (!db.prepare('SELECT 1 FROM entry_revisions LIMIT 1').get()) {
+    db.exec('INSERT OR IGNORE INTO entry_revisions SELECT id, (SELECT revision FROM workspace WHERE id=1) FROM entries');
+  }
   const state = db.prepare('SELECT uuid AS workspace, revision FROM workspace');
   const find = db.prepare('SELECT hash, body FROM entries WHERE id=?');
   const write = db.prepare('INSERT OR REPLACE INTO entries VALUES(?, ?, ?)');
+  const newer = db.prepare('SELECT id FROM entry_revisions WHERE rev > ?');
+  const parent = db.prepare("SELECT json_extract(body, '$.parentId') AS id FROM entries WHERE id=?");
+  const children = db.prepare("SELECT body FROM entries WHERE body IS NOT NULL AND json_extract(body, '$.parentId') = ?");
+  const device = db.prepare('SELECT 1 FROM devices WHERE hash=?');
   const journal = noteHistory(db);
-  function sync(request, databases = false, covers = false, delta = false, clientId) {
+  // The HTTP handler can collect the committed rows for live notifications
+  // and website invalidation. The response on the wire stays unchanged.
+  function sync(request, databases = false, covers = false, delta = false, clientId, committed = new Map()) {
     if (!request || !Array.isArray(request.changes) || !Number.isSafeInteger(request.revision)) {
       throw new RequestError(400, 'Invalid request');
     }
@@ -73,7 +83,7 @@ export function openStore(path, workspaceId = randomUUID()) {
     try {
       const { workspace, revision } = state.get();
       if (request.workspace !== workspace) throw new RequestError(409, 'Different workspace');
-      let changed = false;
+      committed.clear();
       const moved = new Set();
       const seen = new Set();
       const collaborative = delta && databases && covers && typeof clientId === 'string' && clientId.length > 0;
@@ -81,15 +91,14 @@ export function openStore(path, workspaceId = randomUUID()) {
       const acks = [];
       let cursors;
 
-      function save(id, note, previous = find.get(id)) {
-        const body = note === null ? null : JSON.stringify(note);
-        const hash = body === null ? null : digest(body);
+      function save(id, note, previous = find.get(id), { body, hash } = encode(note)) {
         if (previous?.hash === hash) return hash;
-        if (note?.parentId && (!previous?.body || JSON.parse(previous.body).parentId !== note.parentId)) moved.add(id);
+        const previousParentId = previous?.body ? JSON.parse(previous.body).parentId : null;
+        if (note?.parentId && previousParentId !== note.parentId) moved.add(id);
         if (!note) journal.forget(id);
         else if (previous?.body) journal.remember(id, previous, revision, cursors ??= journal.revisions());
         write.run(id, hash, body);
-        changed = true;
+        committed.set(id, { note, previousParentId });
         return hash;
       }
 
@@ -99,7 +108,8 @@ export function openStore(path, workspaceId = randomUUID()) {
         if (seen.has(id)) throw new RequestError(400, 'Duplicate change');
         seen.add(id);
         const current = find.get(id);
-        const hash = note && digest(JSON.stringify(note));
+        const incoming = encode(note);
+        const { hash } = incoming;
         // A series belongs to a single installation and a single editing
         // base. Replaying a previous submission must never rewind a newer edit.
         const series = collaborative && digest(JSON.stringify([clientId, id, base]));
@@ -111,7 +121,7 @@ export function openStore(path, workspaceId = randomUUID()) {
         }
         function ack(status, fork, forkHash) {
           if (!collaborative) return;
-          journal.acknowledge({ id, series, submission, status, fork, forkHash, note, hash });
+          journal.acknowledge({ id, series, submission, status, fork, forkHash, updatedAt: note?.updatedAt, incoming });
           acks.push({ id, hash, status, ...(fork && { fork }) });
         }
 
@@ -123,11 +133,12 @@ export function openStore(path, workspaceId = randomUUID()) {
         if (hash === currentHash || (delta && hash === current?.hash)) {
           ack('saved');
         } else if (base === currentHash && !(current && current.hash === null)) {
-          save(id, note && prior ? protocolNote({
+          const next = note && prior ? protocolNote({
             ...note,
             databaseData: databases ? restoreDatabase(prior.databaseData, projected.databaseData, note.databaseData) : prior.databaseData,
             coverData: covers ? note.coverData : prior.coverData,
-          }, true, true) : note, current);
+          }, true, true) : note;
+          save(id, next, current, next === note ? incoming : undefined);
           ack('saved');
         } else if (!note) {
           // A concurrent edit survives an older device's delete.
@@ -164,8 +175,8 @@ export function openStore(path, workspaceId = randomUUID()) {
               // Normalize field order for client fingerprints, including when
               // two clients make identical changes with different timestamps.
               const canonical = validate({ id, base, note: merged }, true, true);
-              if (JSON.stringify(canonical) !== current.body && canonical.updatedAt <= remote.updatedAt &&
-                  remote.updatedAt < Number.MAX_SAFE_INTEGER) canonical.updatedAt = remote.updatedAt + 1;
+              if (canonical.updatedAt <= remote.updatedAt && remote.updatedAt < Number.MAX_SAFE_INTEGER &&
+                  JSON.stringify(canonical) !== current.body) canonical.updatedAt = remote.updatedAt + 1;
               save(id, canonical, current);
               ack('merged');
               continue;
@@ -184,7 +195,6 @@ export function openStore(path, workspaceId = randomUUID()) {
       if (moved.size) {
         // Check the final tree, since one batch can also move a parent. Cut
         // only a new edge, never detach another editor's untouched branch.
-        const parent = db.prepare("SELECT json_extract(body, '$.parentId') AS id FROM entries WHERE id=?");
         const checked = new Set();
         for (const start of moved) {
           const path = new Set();
@@ -195,8 +205,10 @@ export function openStore(path, workspaceId = randomUUID()) {
               const cut = ids.slice(ids.indexOf(cursor)).find(id => moved.has(id)) ?? start;
               // The intermediate cyclic state was never committed. Keep
               // it out of the list of restorable versions.
-              const body = JSON.stringify({ ...JSON.parse(find.get(cut).body), parentId: null });
-              write.run(cut, digest(body), body);
+              const entry = committed.get(cut);
+              entry.note = { ...entry.note, parentId: null };
+              const { hash, body } = encode(entry.note);
+              write.run(cut, hash, body);
               break;
             }
             path.add(cursor);
@@ -205,17 +217,17 @@ export function openStore(path, workspaceId = randomUUID()) {
           for (const id of path) checked.add(id);
         }
       }
-      if (changed) db.exec('UPDATE workspace SET revision=revision+1');
+      if (committed.size) db.exec('UPDATE workspace SET revision=revision+1');
       let result = null;
-      if (changed || request.revision !== revision || request.changes.length) {
+      if (committed.size || request.revision !== revision || request.changes.length) {
         if (delta && request.revision >= 0 && request.revision <= revision) {
           const ids = new Set(seen); // acknowledge retries and conflicts even for an unchanged original
           for (const ack of acks) if (ack.fork) ids.add(ack.fork);
-          for (const row of db.prepare('SELECT id FROM entry_revisions WHERE rev > ?').iterate(request.revision)) ids.add(row.id);
+          for (const row of newer.iterate(request.revision)) ids.add(row.id);
           result = { ...state.get(), notes: [], removed: [] };
           for (const id of ids) {
-            const body = find.get(id)?.body;
-            if (body) result.notes.push(JSON.parse(body));
+            const note = committed.has(id) ? committed.get(id).note : readNote(id);
+            if (note) result.notes.push(note);
             else result.removed.push(id);
           }
         } else {
@@ -232,21 +244,22 @@ export function openStore(path, workspaceId = randomUUID()) {
       }
       db.exec('COMMIT');
       return result;
-    } catch (error) { db.exec('ROLLBACK'); throw error; }
+    } catch (error) { committed.clear(); db.exec('ROLLBACK'); throw error; }
+  }
+  function readNote(id) {
+    const body = find.get(id)?.body;
+    return body ? JSON.parse(body) : undefined;
   }
   return { sync, info: () => state.get(), close: () => db.close(),
     history: id => validId(id) ? journal.history(id) : [],
     version: (id, hash) => validId(id) && hash && validBase(hash) ? journal.version(id, hash, true) : undefined,
-    note(id) {
-      const body = find.get(id)?.body;
-      return body ? JSON.parse(body) : undefined;
-    },
+    note: readNote,
+    parentId: id => parent.get(id)?.id,
     children(id) {
-      return db.prepare("SELECT body FROM entries WHERE body IS NOT NULL AND json_extract(body, '$.parentId') = ?").all(id)
-        .map(row => JSON.parse(row.body));
+      return children.all(id).map(row => JSON.parse(row.body));
     },
     authorized(token) { return typeof token === 'string' && token.length === 43 &&
-      !!db.prepare('SELECT 1 FROM devices WHERE hash=?').get(digest(token)); },
+      !!device.get(digest(token)); },
     pair(name) {
       const token = randomBytes(32).toString('base64url');
       db.prepare('INSERT INTO devices VALUES(?, ?)').run(name, digest(token));
