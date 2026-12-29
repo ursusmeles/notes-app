@@ -2,6 +2,10 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
+## Web update
+
+- Check connected pages and blogs for changes. Preview differences and pull selected website copy into Notes.
+
 ## 1.7.1 · 27 December 2026
 
 - Typing in long notes, searching large notebooks and updating All tasks take less work. The sidebar has more space below the header and above search.

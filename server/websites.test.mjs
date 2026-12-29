@@ -51,6 +51,61 @@ function fixture(t) {
 
 const connect = () => ({ action: 'connect', manifest: manifest(), automatic: false });
 
+test('compare is read-only and pull preserves identities, untouched blocks and private properties', t => {
+  const { use, read, write, manage, published } = fixture(t);
+  const { code } = manage({ ...connect(), automatic: true });
+  const [page] = use(s => s.children('site'));
+  const meta = JSON.parse(page.databaseData);
+  meta.values.private = 'private text';
+  write({ ...page, icon: '📌', markdown: '# Witamy\r\n\r\nDzień dobry\n', databaseData: JSON.stringify(meta) });
+  const before = use(s => s.info());
+  const live = published(code);
+  const check = { action: 'compare', code, manifest: manifest() };
+  assert.deepEqual(manage(check, page.id).comparison.differences, []);
+  const incoming = check.manifest.pages[0];
+  incoming.fields[0].value = 'New metadata';
+  incoming.blocks[0].text = 'New heading';
+  incoming.blocks[1].text = 'New text';
+  const { differences, revision } = manage(check).comparison;
+  assert.deepEqual(differences.map(d => d.before), ['Plan na dziś', 'Witamy', 'Dzień dobry']);
+  assert.ok(!JSON.stringify(differences).includes('private text'));
+  assert.deepEqual(use(s => s.info()), before);
+  const pull = { ...check, action: 'pull', revision, selected: [0, 2] };
+  assert.throws(() => manage({ ...pull, selected: [0, 9] }), { status: 400 });
+  assert.equal(manage(pull, page.id).pending, true);
+  assert.deepEqual(published(code), live);
+  const saved = read(page.id);
+  assert.equal(saved.markdown, '# Witamy\r\n\r\nNew text\n');
+  assert.equal(saved.icon, '📌');
+  assert.equal(JSON.parse(saved.databaseData).values.private, 'private text');
+  assert.equal(JSON.parse(saved.databaseData).values['web-seoTitle'], 'New metadata');
+  assert.deepEqual(manage(check).comparison.differences.map(d => d.after), ['New heading']);
+  assert.throws(() => manage(pull), { status: 409 });
+});
+
+test('rejects stale reviews, incompatible sites and unsupported changes before writing', t => {
+  const { manage, use, write, read } = fixture(t);
+  const { code } = manage(connect());
+  const [note] = use(s => s.children('site'));
+  const check = { action: 'compare', code, manifest: manifest() };
+  const page = check.manifest.pages[0];
+  page.blocks[0].text = 'From website';
+  const pull = { ...check, action: 'pull', revision: manage(check).comparison.revision, selected: [0] };
+  page.blocks[0].text = 'Different website revision';
+  assert.throws(() => manage(pull), { status: 409 });
+  page.blocks[0].text = 'From website';
+  const edited = { ...note, markdown: '# My edit\n\nDzień dobry' };
+  write(edited);
+  assert.throws(() => manage(pull), { status: 409 });
+  assert.throws(() => manage({ ...check, manifest: { ...check.manifest, origin: 'https://other.example' } }), { status: 422 });
+  page.blocks[0].text = '[Local](notes://note/id)';
+  assert.throws(() => manage(check), { status: 422 });
+  page.blocks[0].text = 'Test';
+  page.blocks.reverse();
+  assert.throws(() => manage(check), { status: 422 });
+  assert.deepEqual(read(note.id), edited);
+});
+
 test('website import syncs ordinary database entries and only publishes configured copy', t => {
   const { write, read, use, manage, notebook, published } = fixture(t);
   const other = notebook('Second');

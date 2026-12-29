@@ -4,6 +4,7 @@ import { validDatabase } from '../shared/notebookArchive.mjs';
 import { RequestError } from './store.mjs';
 import { availableParent, importWebsite, projectWebsite } from './websiteContent.mjs';
 import { blogPages, importBlog, projectBlog } from './websiteBlog.mjs';
+import { reviewCopy } from './websiteReview.mjs';
 
 const digest = value => createHash('sha256').update(value).digest('hex');
 const quietTime = 30_000;
@@ -35,6 +36,11 @@ export function websites(db, useStore, transaction) {
     const projection = blog ? projectBlog(store, row.parent_id, mapping, previous, now)
       : projectWebsite(store, row.parent_id, mapping);
     const { pages, details, hidden } = projection;
+    let comparison;
+    if (action?.action === 'compare' || action?.action === 'pull') {
+      comparison = reviewCopy(store, row, mapping, projection, action);
+      if (action.action === 'pull') return refresh(store, row);
+    }
     const issues = details.map(detail => detail.title);
     const automatic = action?.action === 'automatic' ? action.enabled : !!row.automatic;
     const publish = action?.action === 'publish';
@@ -62,7 +68,7 @@ export function websites(db, useStore, transaction) {
         candidate = readyAt = null;
       }
     }
-    if (candidate !== row.candidate || readyAt !== row.ready_at || automatic !== !!row.automatic || published !== row.published) {
+    if (!comparison && (candidate !== row.candidate || readyAt !== row.ready_at || automatic !== !!row.automatic || published !== row.published)) {
       update.run(Number(automatic), published, updatedAt, candidate, readyAt, row.code);
     }
     if (background) return;
@@ -71,7 +77,7 @@ export function websites(db, useStore, transaction) {
     return {
       feed: records ? { version: 1, updatedAt, ...payload } : undefined,
       status: { connected: true, code: row.code, parentId: row.parent_id, name: mapping.name, origin: mapping.origin,
-        automatic, updatedAt, pending: !!issues.length || content !== published, issues, details,
+        ...(comparison && { comparison }), copyRevision: content && digest(content), automatic, updatedAt, pending: !!issues.length || content !== published, issues, details,
         ...(blog && { kind: 'blog', checked: projection.checked.size, drafts: projection.drafts }),
         pages: blog ? blogPages(mapping, records ?? []) : mapping.pages.map(({ id, path, title, language }) => ({ id, path, title, language })) },
     };
@@ -115,7 +121,7 @@ export function websites(db, useStore, transaction) {
           remove.run(row.code);
           return { connected: false };
         }
-        if (action !== undefined && action.action !== 'publish' &&
+        if (action !== undefined && !['publish', 'compare', 'pull'].includes(action.action) &&
             !(action.action === 'automatic' && typeof action.enabled === 'boolean')) {
           throw new RequestError(400, 'Invalid website action');
         }

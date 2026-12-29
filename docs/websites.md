@@ -58,6 +58,12 @@ Anyone with the URL can read the published snapshot. No notebook credentials bel
 
 Automatic updates wait for 30 seconds of stable, synced copy. **Publish now** skips this delay. If a length check or the block structure fails, the previous version remains available. Moving an imported page out of its database, archiving it or removing it hides the feed. A paused connection keeps the published version. Disconnecting revokes the URL and leaves the database in Notes. To import again after disconnecting, start with a new note. Copies already cached by the website can persist until its cache expires.
 
+## Check and pull
+
+**Check for changes** syncs the notebook, then reads the connected site's public `/notes-site.json` over HTTPS without credentials. Serve current values there and allow cross-origin reads. Notes compares mapped copy, including metadata. It cannot see edits made only in rendered HTML or an unpublished repository branch.
+
+**Pull from website** rechecks the preview before applying selected differences. The existing connection and publishing mode stay in place. A different page structure requires updating the integration. Blog posts match by language and slug. New articles arrive as unchecked drafts. Existing drafts and Notes-only articles stay untouched.
+
 ## Blog posts
 
 To publish articles independently of fixed pages, add a `blog` object to the site manifest. The existing `pages` array supplies the language paths.

@@ -7,6 +7,7 @@ import { dateFormatter, t } from './language';
 import type { Connection } from './notebooks';
 import { Button } from './ui';
 import { loadWebsite, manageWebsite, type Website, type WebsiteAction, type WebsiteIssue } from './website';
+import { WebsiteCheck, WebsitePreview, type Review } from './WebsitePreview';
 import './website.css';
 
 function message(error: unknown) {
@@ -50,6 +51,9 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
   id: string; connection: Connection; onSync: () => Promise<boolean>; onClose: () => void;
 }) {
   const [site, setSite] = useState<Website>();
+  const [review, setReview] = useState<Review>();
+  const [comparing, setComparing] = useState(false);
+  const [notice, setNotice] = useState('');
   const [manifest, setManifest] = useState<WebsiteManifest>();
   const [blogSelected, setBlogSelected] = useState(false);
   const [address, setAddress] = useState('');
@@ -77,6 +81,7 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
         if (!signal.aborted) {
           setSite(next);
           setLoadError('');
+          setReview(old => next.connected && old?.code === next.code && old.copyRevision === next.copyRevision ? old : undefined);
         }
       } catch (reason) {
         if (!signal.aborted) setLoadError(message(reason));
@@ -111,12 +116,53 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
     } finally { loading.current = null; setBusy(false); }
   }
 
+  async function check(selected?: number[]) {
+    if (busy || !site?.connected || (selected && !review)) return;
+    setBusy(true);
+    setError('');
+    setConfirm('');
+    setNotice(selected ? t("Pobieranie zmian…") : t("Sprawdzanie…"));
+    const controller = new AbortController();
+    loading.current = controller;
+    const { signal } = controller;
+    try {
+      if (!await onSync()) throw new Error(t("Zsynchronizuj notatkę i spróbuj ponownie."));
+      // Fetch again on apply. The server checks both snapshots before changing a note.
+      const current = await loadWebsite(site.origin, signal).catch(() => {
+        throw new Error(t("Nie udało się sprawdzić witryny. Spróbuj ponownie."));
+      });
+      if (selected && review) {
+        const updated = await manageWebsite(connection, id, {
+          action: 'pull', code: site.code, manifest: current, revision: review.revision, selected,
+        }, signal);
+        setSite(updated);
+        setReview(undefined);
+        setComparing(false);
+        if (!await onSync()) throw new Error(t("Pobrano zmiany. Zsynchronizuj notes, aby je zobaczyć."));
+      }
+      const result = await manageWebsite(connection, id, { action: 'compare', code: site.code, manifest: current }, signal);
+      if (!result.connected || !result.comparison || !result.copyRevision) throw new Error(t("Nie udało się sprawdzić witryny. Spróbuj ponownie."));
+      setSite(result);
+      setLoadError('');
+      setReview({ ...result.comparison, code: result.code, copyRevision: result.copyRevision, time: Date.now() });
+      setComparing(!selected && result.comparison.differences.length > 0);
+      setNotice(selected ? t("Pobrano wybrane zmiany.") : '');
+    } catch (reason) {
+      setReview(undefined);
+      setComparing(false);
+      setNotice('');
+      setError(message(reason));
+    } finally { loading.current = null; setBusy(false); }
+  }
+
   async function change(action: WebsiteAction) {
     if (busy) return;
     setBusy(true);
     setError('');
     setConfirm('');
     setCopied(false);
+    setReview(undefined);
+    setNotice('');
     const connecting = action.action === 'connect' || action.action === 'connectBlog';
     const controller = new AbortController();
     loading.current = controller;
@@ -151,6 +197,14 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
     } catch { setError(t("Nie udało się skopiować linku.")); }
   }
 
+  if (review && comparing && !loadError) return <DatabaseDialog key="review" label={t("Pobierz z witryny")}
+    onClose={onClose} className="website-dialog website-preview" focusHeading>
+    <div className="db-form" aria-busy={busy}>
+      <WebsitePreview review={review} busy={busy} onCancel={() => setComparing(false)} onPull={selected => void check(selected)}/>
+      {busy && <p role="status">{notice}</p>}
+    </div>
+  </DatabaseDialog>;
+
   return <DatabaseDialog label={t("Publikacja w witrynie")} onClose={onClose} className="website-dialog" focusHeading>
     <div className="db-form" aria-busy={busy}>
       {!site && (!loadError ? <p role="status">{t("Wczytywanie…")}</p> :
@@ -181,6 +235,12 @@ export default function WebsiteDialog({ id, connection, onSync, onClose }: {
           <small>{connectedBlog ? t("Blog") : importBlog ? t("Wpisy · {0}", items.length) : t("Strony · {0}", items.length)}</small>
           <span>{new URL(source.origin).host}</span>
         </div>
+        {site?.connected && <>
+          <WebsiteCheck review={loadError ? undefined : review} busy={busy} onCheck={() => void check()}/>
+          {notice && <p role="status">{notice}</p>}
+          {!!review?.differences.length && !loadError && <Button className="db-action" disabled={busy}
+            onClick={() => setComparing(true)}>{t("Pokaż różnice")}</Button>}
+        </>}
         {manifest?.blog && <div className="website-kind" role="group" aria-label={t("Treść witryny")}>
           <Button className="db-tab" disabled={busy} aria-pressed={!blog} onClick={() => chooseBlog(false)}>{t("Strony")}</Button>
           <Button className="db-tab" disabled={busy} aria-pressed={blog} onClick={() => chooseBlog(true)}>{t("Blog")}</Button>

@@ -88,6 +88,7 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
       await page.locator('.editor-nav-actions > .icon-button').click();
       await menu.waitFor();
     };
+    const remote = structuredClone(manifest);
     const requests = [], imports = [];
     let invalid = false;
     try {
@@ -105,7 +106,12 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
         assert.equal(req.headers().authorization, 'Bearer fake');
         const body = req.method() === 'POST' ? req.postDataJSON() : undefined;
         requests.push(body);
-        const status = api.manage(book, req.url().split('/').at(-2), body);
+        let status;
+        try { status = api.manage(book, req.url().split('/').at(-2), body); }
+        catch (error) {
+          if (error.status === 409) return route.fulfill({ status: 409 });
+          throw error;
+        }
         if (invalid) {
           status.issues = ['Home'];
           status.details = [{ title: 'Home', reason: 'field', label: 'SEO title', max: 60 }];
@@ -114,7 +120,7 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
       });
       await page.route(manifest.origin + '/notes-site.json', route => {
         imports.push(route.request().headers());
-        return route.fulfill({json: manifest, headers: {'Access-Control-Allow-Origin': '*'}});
+        return route.fulfill({json: remote, headers: {'Access-Control-Allow-Origin': '*'}});
       });
       await open();
       assert.equal(await action.count(), 0);
@@ -190,6 +196,44 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
       assert.equal(notes.find(row => row.id === '1').markdown, 'Private text');
       assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
       assert.deepEqual(requests.find(Boolean), { action: blog ? 'connectBlog' : 'connect', automatic: !phone, manifest, language });
+      const compare = dialog.getByRole('button', { name: /Check for changes|Sprawdź zmiany/ });
+      await compare.click();
+      await dialog.getByText(/Up to date|Treść aktualna/).waitFor();
+      if (!blog) {
+        remote.pages[0].fields[0].value = 'New SEO title';
+        remote.pages[0].blocks[0].text = 'New headline';
+        const choices = dialog.locator('.website-diffs input');
+        await compare.click();
+        await choices.first().waitFor();
+        assert.equal(await choices.count(), 2);
+        assert.equal(await primary.isDisabled(), true);
+        assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+        await dialog.getByText('New SEO title', {exact:true}).waitFor();
+        await dialog.getByText('New headline', {exact:true}).waitFor();
+        assert.equal((await read(page)).find(n => n.parentId === '1').markdown, '# Welcome');
+        await shot(page, 'website-diff-' + language);
+        await choices.last().check();
+        await primary.click();
+        await dialog.getByRole('button', {name: /Show differences|Pokaż różnice/}).waitFor();
+        const saved = (await read(page)).find(n => n.parentId === '1');
+        assert.equal(saved.markdown, '# New headline');
+        assert.equal(JSON.parse(saved.databaseData).values['web-seoTitle'], 'Our work');
+        await compare.click();
+        await choices.first().waitFor();
+        assert.equal(await choices.count(), 1);
+        await choices.first().check();
+        remote.pages[0].fields[0].value = 'Edited during review';
+        await primary.click();
+        await dialog.getByRole('alert').filter({hasText:/Content changed|Treść zmieniła/}).waitFor();
+        const stale = (await read(page)).find(n => n.parentId === '1');
+        assert.equal(JSON.parse(stale.databaseData).values['web-seoTitle'], 'Our work');
+        await compare.click();
+        await choices.first().check();
+        await primary.click();
+        await dialog.getByText(/Up to date|Treść aktualna/).waitFor();
+        assert.equal(JSON.parse((await read(page)).find(n => n.parentId === '1').databaseData).values['web-seoTitle'], 'Edited during review');
+      }
+      assert.ok(imports.every(headers => !headers.authorization && !headers.cookie && !headers.referer));
       if (blog) {
         await checkBlog({page, dialog, primary, phone, action, open, initial: notes, api, shot, language});
         await page.context().close();
@@ -214,7 +258,7 @@ module.exports = async function website({ browser, pageFor, note, read, shot }) 
       await dialog.getByRole('alert').waitFor();
       await dialog.locator('.db-danger').click();
       await dialog.waitFor({state: 'detached'});
-      assert.deepEqual(requests.filter(Boolean).map(row => row.action), ['connect', 'publish', 'automatic', 'disconnect']);
+      assert.deepEqual(requests.filter(Boolean).map(row => row.action).filter(a => !['compare', 'pull'].includes(a)), ['connect', 'publish', 'automatic', 'disconnect']);
       assert.equal((await read(page)).length, 2);
       assert.equal(api.publicSite(requests.filter(Boolean).at(-1).code), undefined);
     } finally { store.close(); db.close(); }

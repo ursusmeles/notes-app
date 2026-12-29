@@ -3,7 +3,7 @@ import { readDatabaseData } from '../shared/databaseRows.mjs';
 import { parseWebsiteManifest } from '../shared/websiteManifest.mjs';
 import { RequestError } from './store.mjs';
 
-const prefix = { h1: '# ', h2: '## ', h3: '### ', p: '' };
+export const prefix = { h1: '# ', h2: '## ', h3: '### ', p: '' };
 const propertyId = key => 'web-' + key;
 const invalid = () => { throw new RequestError(400, 'Invalid website'); };
 
@@ -15,7 +15,7 @@ function copy(value, max) {
   return text.length <= max ? text : null;
 }
 
-function readPage(page, note, schema) {
+export function readPage(page, note, schema) {
   const values = readDatabaseData(note).values;
   const fields = {}, blocks = {};
   const error = (reason, extra) => ({ problem: { title: page.title, reason, ...extra } });

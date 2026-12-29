@@ -148,10 +148,10 @@ if (command) {
         }
         if (website) {
           if (!['GET', 'POST'].includes(req.method)) return reply(405);
-          const action = req.method === 'POST' ? await jsonBody(req, 512 * 1024 + 1024) : undefined;
+          const action = req.method === 'POST' ? await jsonBody(req, 640 * 1024) : undefined;
           if (notebooks.authorize(token)?.id !== notebook.id) return reply(401);
           const status = notebooks.websites.manage(notebook, website[1], action);
-          if (action?.action === 'connect' || action?.action === 'connectBlog') {
+          if (['connect', 'connectBlog', 'pull'].includes(action?.action)) {
             notify(notebook.id, notebooks.useStore(notebook, db => db.info().revision));
           }
           return reply(200, status);

@@ -30,17 +30,19 @@ export function importBlog(parent, raw, language) {
   const data = parent.databaseData ? JSON.parse(parent.databaseData) : {};
   const root = { ...parent, updatedAt,
     databaseData: JSON.stringify({ ...data, config: { enabled: true, properties, views } }) };
-  const rows = posts.map((post, position) => {
-    const values = { 'blog-published': true, 'blog-language': post.language, 'blog-date': post.date,
-      'blog-intro': post.intro, 'blog-slug': post.slug };
-    if (post.cover) values['blog-cover'] = post.cover;
-    return { id: randomUUID(), parentId: parent.id, title: post.title, markdown: post.markdown,
-      position, archivedAt: null, updatedAt, icon: null, font: 'sans', databaseData: JSON.stringify({ values }) };
-  });
+  const rows = posts.map((post, position) => blogRow(parent.id, post, position, updatedAt, true));
   const paths = Object.fromEntries(languages.map(code =>
     [code, manifest.pages.find(page => page.language === code)?.path ?? '/']));
   return { root, rows, mapping: { kind: 'blog', name, origin, languages, paths, directAnchors,
     covers: covers.map(c => c.id), properties: properties.map(({ id, type, name }) => ({ id, type, name })) } };
+}
+
+export function blogRow(parentId, post, position, updatedAt, published) {
+  const values = { 'blog-published': published, 'blog-language': post.language, 'blog-date': post.date,
+    'blog-intro': post.intro, 'blog-slug': post.slug };
+  if (post.cover) values['blog-cover'] = post.cover;
+  return { id: randomUUID(), parentId, title: post.title, markdown: post.markdown,
+    position, archivedAt: null, updatedAt, icon: null, font: 'sans', databaseData: JSON.stringify({ values }) };
 }
 
 function slugFrom(title) {

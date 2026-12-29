@@ -60,6 +60,39 @@ function fixture(t) {
     tick(ms) { t.mock.timers.tick(ms); catalog.websites.publishDue(); } };
 }
 
+test('blog review matches language and slug, imports new articles as drafts and protects existing drafts', t => {
+  const { use, write, manage, feed } = fixture(t);
+  const { code } = manage(connect());
+  const live = feed(code);
+  const check = { action: 'compare', code, manifest: connect().manifest };
+  assert.deepEqual(manage(check).comparison.differences, []);
+  const draft = post('draft', { 'blog-language': 'en', 'blog-slug': 'private', 'blog-published': false });
+  write(draft);
+  const posts = check.manifest.blog.posts;
+  posts[0].title = 'New title';
+  posts[0].markdown = 'Updated article';
+  posts.push({ ...seed, language: 'en', title: 'Offer' }, { ...seed, language: 'en', slug: 'private' });
+  const { revision, differences } = manage(check).comparison;
+  assert.deepEqual(differences.map(d => d.kind), ['title', 'markdown', 'new', 'draft']);
+  assert.ok(!JSON.stringify(differences).includes(draft.markdown));
+  const pull = { ...check, action: 'pull', revision, selected: [1, 2] };
+  assert.throws(() => manage({ ...pull, selected: [1, 3] }), { status: 400 });
+  manage(pull);
+  const rows = use(s => s.children('blog'));
+  assert.equal(rows.length, 3);
+  assert.deepEqual(use(s => s.note('draft')), draft);
+  const imported = rows.find(row => row.title === 'Offer');
+  assert.equal(JSON.parse(imported.databaseData).values['blog-published'], false);
+  assert.equal(rows.find(row => row.title === seed.title).markdown, 'Updated article');
+  assert.deepEqual(feed(code), live);
+  assert.deepEqual(manage(check).comparison.differences.map(d => d.kind), ['title', 'draft', 'draft']);
+  check.manifest.blog.posts = [];
+  const left = manage(check).comparison;
+  assert.equal(left.differences[0].kind, 'local');
+  assert.throws(() => manage({ ...pull, revision: left.revision, selected: [0] }), { status: 400 });
+  assert.equal(use(s => s.children('blog')).length, 3);
+});
+
 test('autosaves skip unrelated blogs but refresh on ancestor changes and moves in both directions', t => {
   const { write, use, manage } = fixture(t);
   manage(connect());
