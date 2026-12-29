@@ -2,9 +2,10 @@
 
 [Notes](README.md) · [User guide](docs/guide.md)
 
-## Web update
+## 1.7.2 · 29 December 2026
 
-- Check connected pages and blogs for changes. Preview differences and pull selected website copy into Notes.
+- Use **Check for changes** to compare connected pages and blog posts with the website. Select the differences you want and choose **Pull from website**.
+- New blog posts arrive as unpublished drafts. Existing drafts and Notes-only posts stay untouched.
 
 ## 1.7.1 · 27 December 2026
 
